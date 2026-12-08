@@ -22,15 +22,20 @@ jobs:
         run: dotnet build --no-restore --configuration Release
 
       # Testcontainers starts PostgreSQL itself; the Docker daemon on the runner is enough.
+      #
+      # global.json selects Microsoft.Testing.Platform, which rejects VSTest's `--logger` with exit
+      # code 5 -- that option failed every run of this job before a single test executed, and took
+      # the Docker and Caddyfile steps below down with it. xUnit v3 writes the TRX report itself,
+      # one file per test assembly, into TestResults/ at the repository root.
       - name: Test
-        run: dotnet test --no-build --configuration Release --logger "trx;LogFileName=results.trx"
+        run: dotnet test --no-build --configuration Release --report-xunit-trx
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-results
-          path: '**/results.trx'
+          path: TestResults/*.trx
 
       # Minor fix-before-merge item 9: the Dockerfile has never actually been executed anywhere —
       # not in CI, and not locally, since Docker cannot start on the implementer's machine (WSL
