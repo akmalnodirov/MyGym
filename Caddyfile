@@ -36,6 +36,11 @@
 		# plain, uncached 404 -- never index.html: answering an old asset name with HTML under a
 		# year-long immutable header pinned a broken response in the client's cache after a
 		# deploy (or a rollback), with nothing short of clearing the webview's cache to undo it.
+		#
+		# `file` and `not file` keep the two blocks disjoint, so their order does not matter. Both
+		# match the single path /assets/*, which Caddy's directive sort ranks as equal, keeping file
+		# order: with an overlapping 404 block, a harmless-looking swap would 404 every asset and
+		# blank the app, and `caddy validate` would not notice.
 		@asset {
 			path /assets/*
 			file
@@ -44,7 +49,11 @@
 			header Cache-Control "public, max-age=31536000, immutable"
 			file_server
 		}
-		handle /assets/* {
+		@missing_asset {
+			path /assets/*
+			not file
+		}
+		handle @missing_asset {
 			respond 404
 		}
 
