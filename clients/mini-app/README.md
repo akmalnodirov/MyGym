@@ -127,10 +127,10 @@ mid-workout cannot silently close the app.
 
 ## Known gaps
 
-1. **No real-device verification yet.** Everything here has been exercised against the fake runtime
-   and mocked API. A pass inside real Telegram, over a tunnel to a real API, is still outstanding —
-   and is blocked on the same thing the backend's integration tests are: PostgreSQL cannot start on
-   the development machine (see `docs/superpowers/HANDOFF.md`).
+1. **No real-device verification yet.** The client has been exercised against the fake runtime and
+   mocked API, and the production build has been served by Caddy against the real API and
+   PostgreSQL, with the critical path smoke-tested through it. A pass inside real Telegram is still
+   outstanding; `docs/superpowers/HANDOFF.md` has the exact steps.
 2. **Writes do not survive a cold start.** A failed set sits in the mutation cache and retries
    while the app is open, but nothing is persisted to disk. The idempotency key makes durable
    queueing a later addition rather than a rewrite.

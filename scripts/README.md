@@ -32,7 +32,7 @@ TELEGRAM_USER_ID=123456789 \
 |---|---|---|
 | `BOT_TOKEN` | required | Must be **the same token the API is configured with** (`Telegram:BotToken`), or the signature will not verify |
 | `TELEGRAM_USER_ID` | required | Your numeric Telegram id — ask [@userinfobot](https://t.me/userinfobot) |
-| `API_BASE_URL` | optional | Default `http://127.0.0.1:5199` |
+| `API_BASE_URL` | optional | Default `http://127.0.0.1:5199`, for an API started with `dotnet run`. Against the compose stack use `https://localhost` with `SSL_CERT_FILE` set to Caddy's local CA certificate, or `http://localhost` when `MYGYM_DOMAIN=:80` |
 | `PROGRAM_FILE` | optional | Default `scripts/programs/akmal-3day.json` |
 | `FIRST_NAME` | optional | Default `Athlete`; only used on first sign-in |
 | `SET_PROFILE` | optional | `1` to also update the profile (experience, time zone, training days) |
@@ -70,8 +70,7 @@ Two things to know before editing it:
 
 The file is validated against the real domain rules with no server running, by
 `tests/MyGym.Modules.Training.Domain.Tests/SeedProgramFileTests.cs`. A mistyped percentage fails
-there as a unit test rather than arriving as an HTTP 422 from a live API — which matters, since the
-API cannot currently be started on this machine at all.
+there as a unit test, before a live API ever gets to answer it with an HTTP 422.
 
 ## `set-webhook.sh`
 

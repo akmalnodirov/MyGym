@@ -1,161 +1,410 @@
 # MyGym — handoff
 
-**State as of 2026-11-23.** Sub-project 1 (the backend workout logger) and sub-project 2 (the
-Telegram Mini App client) are both implemented, reviewed and committed. This document records what
-is verified, what is not, and what to do next.
+**State as of 2026-12-08.** Sub-project 1 (the backend workout logger) and sub-project 2 (the
+Telegram Mini App client) are implemented, and both have now met real infrastructure:
+
+- the integration suite ran against PostgreSQL;
+- CI passed every step for the first time;
+- the whole stack (PostgreSQL, the API, and Caddy serving the Mini App) ran under Docker Compose,
+  and the critical path passed a smoke test through it.
+
+What is still unproven is the Mini App inside real Telegram. This document records what is
+verified, what is not, and what to do next.
 
 ## Verification state — read this first
 
 | | |
 |---|---|
-| **Backend, passing** | **260 tests**, clean build, 0 warnings |
+| **Backend, passing** | **315 tests**: 261 unit, architecture and API tests, plus **54 integration tests** against PostgreSQL 17 through Testcontainers. Clean build, 0 warnings |
 | **Mini App, passing** | **194 tests**, typecheck clean, production build clean |
-| **Committed but never executed** | **~52 backend integration tests** across 7 files |
-| **Never run on a real device** | the entire Mini App |
+| **Local stack** | `docker compose up --build` runs PostgreSQL, the API and Caddy. Both images and the Caddyfile have run, and the critical path passed a smoke test through Caddy on one origin |
+| **CI** | **Green for the first time.** All three jobs passed: 315/315 tests on `ubuntu-latest`, both Docker image builds, and the Caddyfile validation |
+| **Never run on a real device** | The Mini App inside Telegram. **This is the next step**; see [the device pass](#next-the-mini-app-on-a-real-device) |
 
-Two things have never been exercised, and both are blocked on the same cause.
-
-**PostgreSQL has never run here.** Docker could not start on the development machine: WSL was
-missing, was installed mid-build, and the WSL service needs a reboot that has not happened. So
-nothing about database behaviour is proven — not the partial unique index enforcing one in-progress
-session per athlete, not the idempotency index behind offline set logging, not prescription
-snapshots surviving a round-trip, not the critical path end to end. Those tests exist and are
-written to prove exactly those things; they have simply never been given the chance.
+Verified on the development machine (Windows 11, .NET SDK 10.0.301, Node 24.18, Docker 29.5.3 with
+Compose v5.1.4) and in CI ([run 48016524003](https://github.com/akmalnodirov/MyGym/actions/runs/48016524003),
+.NET SDK 10.0.404). The CI test report holds the same 315 results as the local run.
 
 EF Core's InMemory provider is deliberately **not** used anywhere, because it ignores the unique
-indexes those tests exist to prove. A green suite built on it would be worse than no suite.
+indexes the integration tests exist to prove. A green suite built on it would be worse than no
+suite.
 
-**The Mini App has never run inside Telegram.** It has been exercised against a fake Telegram
-runtime and a mocked API, which covers the chrome wiring and every data path, but not the real
-webview, the real `initData`, or a real network. See `clients/mini-app/README.md` for how to do
-that pass.
+## What the first real runs found
 
-## First thing after the reboot
+### Integration tests: 52 of 54 passed on first contact
+
+There were two failures. The code was wrong in one, the test in the other.
+
+- **`IdentityPersistenceTests.A_telegram_account_can_only_be_linked_once`: the code was wrong.**
+  - Every new `AppUser` shared one static `AthleteProfile.Default` instance, and its
+    `LoadingIncrement` was one static `WeightIncrement.DefaultKg`.
+  - Identity maps both as EF Core owned entities, which are tracked by reference. A second new user
+    in the same `DbContext` therefore made `Add` throw.
+  - Both statics now return a new instance on every access, as does `Weight.Zero`, the one other
+    shared instance of an owned type. A domain test pins this without Docker.
+  - The defect was latent: sign-in adds one user per request scope, so no endpoint could reach it.
+- **`TrainingPersistenceTests.The_database_refuses_a_second_in_progress_session_for_the_same_athlete`:
+  the test was wrong.**
+  - It predated review fix I2, which turns the unique violation on
+    `ix_sessions_user_id_in_progress` into `SessionAlreadyInProgressConflictException`.
+  - The database refused the second session exactly as intended.
+  - The test now expects the translated exception. That exception fires only for that exact index
+    name, so a wrong or missing index still fails the test.
+
+The two Npgsql message assertions (unique Telegram id, unique slug) passed unchanged. So did every
+test this document used to single out:
+
+- the critical path end to end, with preview warm-ups `[20, 40, 62.5]`;
+- the preferred-unit change;
+- all three `AccountDeletionTests`;
+- both invariants the indexes enforce.
+
+### CI had never run a test
+
+Every CI run failed at its Test step:
+
+- `global.json` selects Microsoft.Testing.Platform, which rejects VSTest's `--logger trx` with exit
+  code 5.
+- The API image build, the Caddyfile validation and the Mini App image build all come after that
+  step, so none of them had ever run in CI either.
+
+The step now uses xUnit's own `--report-xunit-trx`. The upload step fails if no report was written,
+so a reporting regression cannot hide behind a green run.
+
+### The stack had two deployment defects
+
+- **PostgreSQL was published on every interface** (`5432:5432`), with the password that is in this
+  public repository.
+  - On a VPS, that puts the database on the internet. Docker's port publishing also bypasses host
+    firewalls such as ufw.
+  - It is now `127.0.0.1:${POSTGRES_HOST_PORT:-5432}`. The variable also moves it off 5432 where a
+    native PostgreSQL already holds that port, as on the development machine.
+- **The Caddyfile's cache headers did the opposite of what they said.**
+  - `no-cache` never reached `/` or a client route, because Caddy runs `header` before `try_files`.
+  - A missing hashed asset was answered with `index.html` under a year-long `immutable` header.
+    After a deploy, that means a white screen that only clearing the webview's cache would undo.
+  - Both are fixed. The missing-asset 404 now matches `not file`, so it no longer depends on block
+    order. Before, a harmless-looking swap of two blocks answered every asset with 404, and
+    `caddy validate` passed it (verified both ways).
+
+An independent architecture review approved these fixes. All three of its suggestions were applied:
+the block order, the upload guard, and `Weight.Zero`.
+
+### The smoke test
+
+Run through Caddy at `https://localhost`, against the composed stack:
+
+- **Serving:**
+  - `/` serves the Mini App with `no-cache`, and client routes fall back to `index.html`.
+  - Hashed assets are `immutable`, and a missing asset is a 404.
+  - `/health` and `/api/*` reach the API, and the API sends no CORS headers.
+- **The critical path:**
+  1. Sign in with signed `initData`; tampered `initData` is rejected.
+  2. Start a day. A second start is refused with `409 session.already_in_progress`.
+  3. Log three warm-ups and three working sets. A replayed `clientSetId` returns the original set and
+     creates no phantom one.
+  4. Complete the session. Anything after that gets `409 session.closed`.
+  5. The next preview suggests the 80 kg actually lifted, with warm-ups `[20, 40, 62.5]`.
+- **Seeding:** re-running `seed-program.sh` updated the same program rather than creating a second.
+
+The same smoke test also passed in the mode the device pass below uses: `MYGYM_DOMAIN=:80`, plain
+HTTP, and a made-up `*.trycloudflare.com` `Host` header.
+
+## Next: the Mini App on a real device
+
+Run everything from the repository root in **Git Bash**. Steps 1 and 2 need your Telegram account.
+Step 3 opens a public tunnel to this machine.
+
+**0. The stack is running.** `docker compose up -d --build`, with `.env` filled in from
+`.env.example`. On the development machine it already is.
+
+**1. Create the bot.**
+
+1. In Telegram, open [@BotFather](https://t.me/BotFather) and send `/newbot`.
+2. Give it a display name, then a username ending in `bot`.
+3. BotFather answers with a token shaped like `123456789:AA…`.
+
+The token is a secret. It goes into `.env` as `TELEGRAM_BOT_TOKEN` and nowhere else: not in a
+commit, not in a chat. Nothing else needs configuring in BotFather; step 6 sets the menu button.
+
+**2. Get your numeric Telegram id.** Open [@userinfobot](https://t.me/userinfobot) and press Start;
+it answers `Id: 123456789`. The program must be seeded under this id, or the Mini App signs you in
+and finds nothing.
+
+**3. Open a tunnel.** Telegram needs public HTTPS for both the Mini App and the webhook. Use a
+Cloudflare quick tunnel:
+
+- It needs no account, and it has a valid certificate on `*.trycloudflare.com`.
+- It puts nothing in front of the page. ngrok's free tier serves an interstitial warning page
+  first, which Telegram's webview would show instead of the app.
+
+Then:
+
+- Make Caddy answer any hostname over plain HTTP, since the tunnel terminates TLS. Set
+  `MYGYM_DOMAIN=:80` in `.env`, then run `docker compose up -d web`.
+- Start the tunnel in its own terminal, as a container on the compose network, so nothing has to be
+  installed:
+
+  ```bash
+  docker run --rm --network mygym_default cloudflare/cloudflared:latest \
+    tunnel --no-autoupdate --url http://web:80
+  ```
+
+  It prints `https://<random-words>.trycloudflare.com`; leave it running.
+  - The network is `mygym_default` when the repository folder is `MyGym`; `docker network ls` shows
+    it.
+  - To use an installed copy instead: `winget install --id Cloudflare.cloudflared`, then
+    `cloudflared tunnel --url http://localhost:80`.
+- **The URL changes whenever the tunnel restarts.** Every new URL means redoing steps 4 and 6.
+
+This exact tunnel command has not been run yet; it is the step that needs your go-ahead. The Caddy
+mode it relies on has been verified, as described under the smoke test.
+
+**4. Point the API at the real bot and the tunnel.**
+
+1. In `.env`, set `TELEGRAM_BOT_TOKEN` to the token from step 1, and set
+   `MINIAPP_URL=https://<random-words>.trycloudflare.com`.
+2. Run `docker compose up -d api`.
+3. Check `https://<random-words>.trycloudflare.com/health`; it should answer `{"status":"ok"}`.
+
+**5. Seed the program under your id.**
 
 ```bash
-# 1. Confirm the engine is genuinely up — not just that `docker info` exited 0.
-docker version --format '{{.Server.Version}}'   # must print a version
-docker ps                                        # must return, not hang
-
-# 2. Run the suite that has never run.
-dotnet test tests/MyGym.IntegrationTests
+set -a; . <(tr -d '\r' < .env); set +a
+BOT_TOKEN="$TELEGRAM_BOT_TOKEN" TELEGRAM_USER_ID=<your id> FIRST_NAME=<your first name> \
+  API_BASE_URL=http://localhost bash scripts/seed-program.sh
 ```
 
-Expect failures on first contact. ~52 tests are meeting a real PostgreSQL for the first time, and
-several exercise behaviour that has only ever been reasoned about. That is the point of running
-them.
+- **Why `tr`.** It strips Windows line endings, which a Windows editor adds to `.env` and which would
+  otherwise end up inside every value.
+- **The token.** It must be the one the API now has; a sign-in failure here means the two differ.
+- **`FIRST_NAME`.** It matters more than it looks: sign-in never updates the name of an existing
+  user, so the name the seed registers is the one that sticks.
+- **Profile.** Add `SET_PROFILE=1 BODYWEIGHT=<kg>` to fill in the profile too (`scripts/README.md`).
 
-### Tests most worth watching
+There is deliberately no authoring UI in v1 (Mini App design spec §1). The script goes through the
+public API with a properly signed `initData`, resolves catalog slugs to ids, and activates the
+program. Re-running it updates the program in place, so editing
+`scripts/programs/akmal-3day.json` and running again is the edit loop.
+`tests/MyGym.Modules.Training.Domain.Tests/SeedProgramFileTests.cs` validates the file without a
+server.
 
-- `TrainingPersistenceTests` — the two database-enforced invariants. Both assert on the **index
-  name** in the Postgres error, so a wrong or missing index fails loudly rather than silently.
-- `SessionEndpointTests.The_critical_path_runs_end_to_end` — the whole product in one test: start a
-  program day, log warm-ups and working sets, complete, then confirm the next preview suggests the
-  weight actually lifted with warm-ups resolved to `[20, 40, 62.5]`.
-- `SessionEndpointTests.Changing_the_preferred_unit_does_not_break_the_session_or_the_preview` —
-  reproduces a Critical defect found in final review.
-- `AccountDeletionTests` — hard deletion across two schemas, verified by querying both contexts
-  directly rather than trusting the API.
-- The two Npgsql exception-message assertions (unique telegram id, unique slug) are the most likely
-  to need adjusting, since they depend on message formatting.
+**6. Register the webhook and the menu button.**
 
-### Then: the Mini App on a real device
+```bash
+set -a; . <(tr -d '\r' < .env); set +a
+BOT_TOKEN="$TELEGRAM_BOT_TOKEN" PUBLIC_URL="$MINIAPP_URL" \
+  WEBHOOK_SECRET="$TELEGRAM_WEBHOOK_SECRET" bash scripts/set-webhook.sh
+```
 
-1. Start PostgreSQL and the API.
-2. Seed the 3-day program:
+- `.env` already holds a generated `TELEGRAM_WEBHOOK_SECRET`, and the API was started with it.
+  Passing it here keeps the two in step.
+- The script registers `<tunnel>/api/telegram/webhook` and points the chat menu button at the Mini
+  App.
+- It then reads the registration back. `last_error_message` should be empty.
+
+**7. Walk the critical path in Telegram.**
+
+1. Send `/start` to the bot and tap its MyGym button, or use the menu button by the message box.
+2. Sign-in is automatic.
+3. Pick today, start, log a set, and finish.
+
+The program schedules Monday, Wednesday and Friday. On any other day the app lists all three and you
+choose.
+
+Things most likely to differ from the fake runtime:
+
+- `initData` validation against the real token;
+- the Main and Back buttons' look and order;
+- the viewport with the keyboard open;
+- the closing confirmation on a swipe-down mid-workout.
+
+Expected on the first session: warm-ups read `0kg`, because there is no earlier working weight to
+take percentages of (follow-up 18).
+
+**8. Afterwards.**
+
+1. Ctrl+C stops the tunnel.
+2. Delete the webhook, so Telegram stops retrying a URL that no longer exists:
 
    ```bash
-   BOT_TOKEN=<the same token the API is configured with> TELEGRAM_USER_ID=<your numeric id> \
-     bash scripts/seed-program.sh
+   set -a; . <(tr -d '\r' < .env); set +a
+   BOT_TOKEN="$TELEGRAM_BOT_TOKEN" bash scripts/set-webhook.sh --delete
    ```
 
-   `TELEGRAM_USER_ID` is your numeric Telegram id — ask @userinfobot. See `scripts/README.md` for
-   every option.
+3. Set `MYGYM_DOMAIN=` back to empty and run `docker compose up -d web` to return to
+   `https://localhost`.
+4. `docker compose down` stops the stack and keeps the database. `docker compose down -v` deletes it.
 
-   There is no authoring UI in v1 — that is deliberate (Mini App design spec §1). The script talks
-   to the public API, signs a real `initData` with the bot token, resolves catalog slugs to ids,
-   and activates the program. Re-running it replaces the program rather than duplicating it, so
-   editing `scripts/programs/akmal-3day.json` and running again is the edit loop.
+## After the device pass
 
-   The file's contents are validated without a server by
-   `tests/MyGym.Modules.Training.Domain.Tests/SeedProgramFileTests.cs`, so a bad percentage fails
-   as a unit test rather than as an HTTP 422 against a live database.
+In this order. The numbers refer to the follow-up list below.
 
-3. Tunnel the dev server, point a real bot's Mini App URL at the tunnel, and open it in Telegram.
-4. Walk the critical path: sign in, pick today, log a set, finish.
+1. **The application test tier** (10): the highest-value gap.
+2. **Hardening:**
+   - the token-version or `deleted_at` check (1);
+   - structured logging plus a client-error endpoint (2);
+   - refresh-token hygiene (3);
+   - a readiness check that tests PostgreSQL, with compose healthchecks (5).
+3. **Spec and quality gaps:**
+   - the exercise filters (9);
+   - paging for the catalog (12);
+   - the missing set and mixed-unit tests (14).
+4. **Housekeeping:**
+   - stop tracking `scripts/__pycache__/seed_program.cpython-312.pyc` and ignore `__pycache__/`;
+   - decide on the SDK pin (15).
 
-The things most likely to behave differently from the fake: `initData` signature validation against
-a real bot token, the Main and Back buttons' real appearance and ordering, viewport height with the
-keyboard open, and the closing-confirmation prompt on a swipe-down.
+Not now: the progress engine, the social layer, the AI coach, and the program authoring UI (11).
+
+## Notes for the development machine
+
+- **Port 5432** belongs to a native PostgreSQL, so `.env` sets `POSTGRES_HOST_PORT=55432`.
+- **Port 5199** belongs to another local service, and both `dump-openapi.sh` and `seed-program.sh`
+  default to it.
+  - Run `OPENAPI_PORT=5299 bash scripts/dump-openapi.sh clients/mini-app/openapi.json`.
+  - Then restore the `servers` URL the script writes, which records the port it ran on.
+  - Always pass `API_BASE_URL` to the seed script.
+- **`https://localhost` uses Caddy's local CA.**
+  - Copy it out with `docker compose cp web:/data/caddy/pki/authorities/local/root.crt <file>`.
+  - Python takes it as `SSL_CERT_FILE=<file>`.
+  - Git Bash's curl needs `--cacert <file> --ssl-no-revoke`, because Schannel cannot check
+    revocation for a local CA.
+- **Git Bash rewrites container paths** such as `/etc/caddy/Caddyfile` into Windows paths. Prefix
+  such `docker` commands with `MSYS_NO_PATHCONV=1`.
 
 ## Known follow-up work
 
 Deliberately deferred, recorded rather than forgotten.
 
 ### Before a public launch
+
 1. **Token denylist or version claim.** A deleted account's 15-minute access token is still
-   cryptographically valid. Write paths that create data now check the user exists, but the durable
-   fix is a `deleted_at`/token-version check in `OnTokenValidated`.
-2. **Structured logging.** There is no `ILogger` use anywhere in the backend. No log statement, no
-   PII redaction policy, no OTel service name, no DB instrumentation. Every 500 surfaces as an
-   anonymous framework-logged exception with no error code and no correlation id. The Mini App has
-   the matching gap: render errors reach only the browser console, because there is no
-   client-error endpoint to send them to.
-3. **Refresh-token hygiene.** No reuse detection, no absolute session lifetime (each rotation
-   grants a fresh 30 days), and expired rows are never pruned. **The Mini App makes this grow
-   faster than originally expected**: it holds no tokens across launches by design, so every app
-   open exchanges `initData` and issues a new `refresh_tokens` row.
-4. **CORS.** Resolved as "not needed", provided Caddy serves the Mini App and the API on one
-   origin, which is what `VITE_API_BASE_URL` defaulting to `/api` assumes. An immediate blocker if
-   that changes.
-5. **Readiness probe.** `/health` does not check PostgreSQL and nothing consumes it — no Docker
-   `HEALTHCHECK`, no compose healthcheck.
-6. **No Caddyfile exists yet.** The single-origin deployment the design depends on is described but
-   not configured anywhere in this repository.
+   cryptographically valid.
+   - Write paths that create data now check the user exists.
+   - The durable fix is a `deleted_at`/token-version check in `OnTokenValidated`.
+2. **Structured logging.** There is no `ILogger` use anywhere in the backend: no log statement, no
+   PII redaction policy, no OTel service name, no DB instrumentation.
+   - Every 500 surfaces as an anonymous framework-logged exception, with no error code and no
+     correlation id.
+   - The Mini App has the matching gap. Render errors reach only the browser console, because there
+     is no client-error endpoint to send them to.
+3. **Refresh-token hygiene.** There is no reuse detection, no absolute session lifetime (each
+   rotation grants a fresh 30 days), and expired rows are never pruned.
+   - **The Mini App makes this grow faster than originally expected.** It holds no tokens across
+     launches by design, so every app open exchanges `initData` and issues a new `refresh_tokens`
+     row.
+4. **CORS.** Resolved as "not needed", and now verified: Caddy serves the Mini App and the API on
+   one origin, and the API sends no CORS headers. It becomes an immediate blocker if the two are
+   ever split across origins.
+5. **Readiness probe.** `/health` does not check PostgreSQL, and nothing consumes it. The API image
+   has no `HEALTHCHECK`, and its compose service has no healthcheck; only PostgreSQL has one.
+6. **HSTS.**
+   - The Caddyfile exists and serves the Mini App and the API on one origin; it has been run and
+     smoke-tested.
+   - What it lacks is HSTS. Caddy never sends `Strict-Transport-Security` on its own; the Caddyfile
+     used to claim it did.
+   - Add the header once `MYGYM_DOMAIN` is a real domain, and confirm it with `curl -I`.
+7. **Client IPs behind a tunnel or CDN.**
+   - Without `trusted_proxies`, Caddy replaces `X-Forwarded-For` with its direct peer.
+   - Behind cloudflared, every user therefore arrives as the tunnel's address, and the pre-auth
+     limiter (120 requests a minute per IP) throttles them all as one.
+   - This is harmless for a single-user device pass. Before real use behind Cloudflare, set Caddy's
+     `trusted_proxies` and `client_ip_headers CF-Connecting-IP`.
+8. **The PostgreSQL password is in the repository.** `docker-compose.yml` hard-codes it, and the
+   repository is public.
+   - Binding to loopback removed the exposure.
+   - Before any deployment whose data matters, move it into `.env`, for both `POSTGRES_PASSWORD` and
+     the API's connection string.
 
 ### Missing against the specs
-7. **`GET /api/exercises?muscle=&equipment=`** — backend spec §7 specifies both filters; neither
-   exists. The `integer[]` muscle storage was chosen for them and is unused. v1 of the Mini App
-   only needs id→name, so this does not block, but an authoring UI will need it.
-8. **An application test tier.** Backend spec §12 and its plan both name
-   `MyGym.Modules.*.Application.Tests`; it was never created. **Three of the four Critical defects
-   found in the backend's final review lived in that layer** — the only layer with no verified
-   tests. This remains the single highest-value gap on this list.
-9. **Program authoring UI.** Deliberately out of scope for Mini App v1. The program is seeded
-   through the API. This is the next obvious piece of client work.
+
+9. **`GET /api/exercises?muscle=&equipment=`.** Backend spec §7 specifies both filters, and neither
+   exists.
+   - The `integer[]` muscle storage was chosen for them and is unused.
+   - v1 of the Mini App only needs id→name, so this does not block, but an authoring UI will need
+     it.
+10. **An application test tier.** Backend spec §12 and its plan both name
+    `MyGym.Modules.*.Application.Tests`; it was never created.
+    - **Three of the four Critical defects found in the backend's final review lived in that layer**,
+      the only layer with no verified tests.
+    - This remains the single highest-value gap on this list.
+11. **Program authoring UI.** Deliberately out of scope for Mini App v1; the program is seeded
+    through the API. This is the next obvious piece of client work.
 
 ### Quality, not correctness
-10. **Catalog search projects client-side** — loads up to 100 full aggregates then maps in memory,
-    with a hard `Take(100)` and no paging.
-11. **`RevisionNumber` jumps by tens per logical edit**, since `PUT` bumps once per day and per
-    prescription. Monotonic and traceable, but meaningless as a counter. The Mini App displays it
-    nowhere, for that reason.
-12. **No mixed-unit test** for the top-working-weight query, and **no coverage** of `PATCH`/`DELETE`
-    on a logged set from the API side. The Mini App does not call either endpoint in v1.
-13. **`global.json` has no SDK pin** despite the plan naming 10.0.303; CI floats on `10.0.x` and
-    the Dockerfile on `sdk:10.0`.
-14. **Mini App writes do not survive a cold start.** A failed set retries while the app is open but
+
+12. **Catalog search projects client-side.** It loads up to 100 full aggregates and then maps them
+    in memory, with a hard `Take(100)` and no paging.
+13. **`RevisionNumber` jumps by tens per logical edit**, because `PUT` bumps it once per day and per
+    prescription. It is monotonic and traceable, but meaningless as a counter. The Mini App displays
+    it nowhere, for that reason.
+14. **Missing test coverage.**
+    - There is no mixed-unit test for the top-working-weight query.
+    - Nothing covers `PATCH`/`DELETE` on a logged set from the API side. The Mini App does not call
+      either endpoint in v1.
+15. **`global.json` has no SDK pin.** CI floats on `10.0.x` (it got 10.0.404), and the Dockerfile on
+    `sdk:10.0`.
+    - The plan's `10.0.303` would fail as a strict pin both here (10.0.301) and in CI.
+    - Suggested, not applied: `"sdk": { "version": "10.0.301", "rollForward": "latestFeature" }`,
+      which accepts any newer 10.0 SDK. Optionally point `setup-dotnet` at it with
+      `global-json-file`.
+16. **Mini App writes do not survive a cold start.** A failed set retries while the app is open, but
     is not persisted to disk. The `clientSetId` idempotency key makes durable queueing a later
     addition rather than a rewrite.
-15. **No end-to-end browser tier for the Mini App.** It would test the fake Telegram runtime rather
+17. **No end-to-end browser tier for the Mini App.** It would test the fake Telegram runtime rather
     than Telegram; the real verification is the device pass above.
+
+### Found by the first real runs
+
+18. **First-session warm-ups read 0 kg.** With no earlier working weight, the preview computes
+    warm-ups from zero (`Programs/ProgramQueries.cs:78`), so a first session shows warm-up rows of
+    `0kg`. Hiding them or deriving them from the prescription is a product decision.
+19. **The OpenAPI document says 200 where eight command endpoints return 204.**
+    - The endpoints are `DELETE /api/me`, `DELETE /api/programs/{id}`, `.../activate`,
+      `.../visibility`, `PATCH` and `DELETE` on a logged set, `.../complete` and `.../abandon`.
+    - The client treats 204 as success, so nothing breaks today.
+    - The fix is to declare `Produces(StatusCodes.Status204NoContent)` on them and regenerate the
+      contract.
+20. **A first sign-in race returns 500.** `AuthenticateWithTelegram` looks the user up and then
+    inserts.
+    - Two simultaneous first sign-ins for one Telegram id (the app opened twice at once) both
+      insert.
+    - The unique index rejects the second, but Identity, unlike Training's `SaveChangesAsync`, does
+      not translate the violation. The loser gets a 500 instead of a retry.
+21. **A local `dotnet run` drifts from the compose stack.**
+    - `appsettings.json` uses a different database password from `docker-compose.yml`.
+    - `launchSettings.json` listens on 5104, while the Vite proxy, `seed_program.py` and the docs
+      assume 5199.
+    - Running the API outside Docker therefore needs overrides for both.
+22. **Training's unique-violation translation loses stack traces.** Its fallback
+    (`TrainingDbContext.cs:44`, `_ => ex`) rethrows the caught exception object, which resets the
+    stack trace of any other database error. An exception filter per known constraint would let
+    everything else propagate untouched.
+23. **CI's actions target the deprecated Node 20 runtime.** GitHub now forces `checkout`,
+    `setup-dotnet` and `upload-artifact` v4 onto Node 24, with a warning; move them to their current
+    major versions.
 
 Roughly 23 further minor backend findings are triaged and recorded in the ledger at
 `.superpowers/sdd/2026-11-21-workout-logger-backend/progress.md`.
 
 ## What exists
 
-**Backend.** Three bounded contexts — Identity, ExerciseCatalog, Training — each with Domain,
-Application, Infrastructure and Contracts projects; an API host; and 34 architecture tests that make
-the module boundaries a property the build enforces rather than a claim. 22 endpoints across
-`/api/auth`, `/api/me`, `/api/programs`, `/api/exercises` and `/api/sessions`, plus a Telegram
-webhook.
+**Backend.** Three bounded contexts (Identity, ExerciseCatalog and Training), each with Domain,
+Application, Infrastructure and Contracts projects, and an API host.
+
+- 34 architecture tests make the module boundaries a property the build enforces rather than a
+  claim.
+- 25 endpoints across `/api/auth`, `/api/me`, `/api/programs`, `/api/exercises` and `/api/sessions`,
+  plus `/health` and a Telegram webhook.
 
 The backend spec carries an **Amendments** section recording three places where implementation
-proved the document wrong: the warm-up rounding direction, the placement of the
-one-session-per-athlete invariant, and 403-versus-404 for ownership failures.
+proved the document wrong:
 
-**Contract.** The API publishes an OpenAPI document in Development at `/openapi/v1.json`;
+- the warm-up rounding direction;
+- the placement of the one-session-per-athlete invariant;
+- 403 versus 404 for ownership failures.
+
+**Contract.** The API publishes an OpenAPI document in Development at `/openapi/v1.json`, and
 `scripts/dump-openapi.sh` writes it with no database required. `clients/mini-app/openapi.json` and
 `clients/mini-app/src/api/generated.ts` are committed copies, and a CI job fails if either goes
 stale.
@@ -164,8 +413,12 @@ stale.
 no hand-written API types. See `clients/mini-app/README.md` for the architecture and the three
 things worth knowing before changing it.
 
+**Deployment.** `docker-compose.yml` runs PostgreSQL 17, the API image, and Caddy, which serves the
+built Mini App and proxies `/api` and `/health` on one origin. All three have run locally, and both
+images build in CI.
+
 ## Next sub-projects
 
 Unchanged: progress engine → social layer → AI coach, in that order, each with its own spec, plan
-and implementation cycle. The logger should be used for a few weeks of real training first — that
-is what validates the data model while changing it is still cheap.
+and implementation cycle. The logger should be used for a few weeks of real training first; that is
+what validates the data model while changing it is still cheap.

@@ -82,8 +82,9 @@
 		# Mini App inside its own webview, so forbidding framing — the usual hardening default —
 		# would stop the app opening at all.
 		#
-		# HSTS is left to Caddy, which sets Strict-Transport-Security itself once a real
-		# certificate is in use.
+		# No HSTS yet: Caddy redirects HTTP to HTTPS, but it never sends Strict-Transport-Security
+		# on its own. Add the header here once MYGYM_DOMAIN is a real domain (see the known
+		# follow-up work in docs/superpowers/HANDOFF.md).
 	}
 
 	log {

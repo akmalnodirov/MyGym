@@ -10,23 +10,14 @@ the authoritative statement of what is and is not proven is `docs/superpowers/HA
 
 | | |
 |---|---|
-| Backend | 260 tests passing, clean build |
+| Backend | 315 tests passing — 261 unit, architecture and API tests, and 54 integration tests against PostgreSQL 17 — clean build |
 | Mini App | 194 tests passing, typecheck and production build clean |
-| Integration tests | **~52 committed, never executed** |
-| Real-device run | **never happened** |
-
-Both gaps have the same cause: **Docker cannot start on the development machine** (WSL is installed
-but a reboot is pending), so PostgreSQL has never run, and without a running API the client has
-only ever been exercised against a mocked one. Nothing about database behaviour is proven —
-not the two invariant-enforcing unique indexes, not the idempotency behind set logging, not the
-end-to-end critical path.
+| Local stack | `docker compose up` verified: the critical path passes a smoke test through Caddy, on one origin |
+| CI | Green: tests, both Docker image builds and the Caddyfile validation all run, first passing on 2026-12-08 |
+| Real-device run | **not yet** — the next step, with exact instructions in `docs/superpowers/HANDOFF.md` |
 
 EF Core's InMemory provider is deliberately not used anywhere, because it ignores the very indexes
-those tests exist to prove.
-
-CI runs on a runner with Docker available, so the integration tests, the Docker images and the
-Caddyfile are all exercised there. **Treat the first green CI run — or the first local run after
-rebooting — as the proof, not this README.**
+the integration tests exist to prove. They run against a real PostgreSQL through Testcontainers.
 
 Planned next: progress engine (volume, estimated 1RM, PR and stall detection), social layer, then
 the AI coach.
@@ -56,6 +47,10 @@ That brings up PostgreSQL, the API, and Caddy serving the built client. With `MY
 everything is on `https://localhost` behind a local certificate — fine for poking at the stack, and
 useless to Telegram, which cannot reach your laptop.
 
+PostgreSQL is published on `127.0.0.1` only, on port 5432 unless `POSTGRES_HOST_PORT` says
+otherwise; set it when a native PostgreSQL already holds 5432. The API reaches the database over the
+compose network either way.
+
 To work on the client without Docker at all:
 
 ```bash
@@ -82,8 +77,10 @@ that volume casually or you will re-request certificates until Let's Encrypt rat
 The API is not published to the host — Caddy reaches it over the compose network. Everything is one
 origin: `/api/*` and `/health` proxy to the API, everything else is the client.
 
-For a first look without a server, a tunnel works: point `cloudflared` or `ngrok` at port 443 and
-use the HTTPS URL it gives you.
+For a first look without a server, use a Cloudflare quick tunnel with `MYGYM_DOMAIN=:80`, so Caddy
+answers plain HTTP behind the tunnel's TLS; `docs/superpowers/HANDOFF.md` has the exact steps. Avoid
+ngrok's free tier: it serves browsers an interstitial warning page, which Telegram's webview would
+show instead of the app.
 
 **2. Create the bot.** [@BotFather](https://t.me/BotFather) → `/newbot` → token. Put it in `.env`
 as `TELEGRAM_BOT_TOKEN`, along with `MINIAPP_URL=https://your-domain` and a `JWT_SIGNING_KEY` of at
@@ -104,7 +101,8 @@ Set `TELEGRAM_WEBHOOK_SECRET` to that value, restart the API, and run it again w
 **4. Seed a program.** There is no authoring UI in v1, by design:
 
 ```bash
-BOT_TOKEN=... TELEGRAM_USER_ID=<your numeric id> bash scripts/seed-program.sh
+BOT_TOKEN=... TELEGRAM_USER_ID=<your numeric id> API_BASE_URL=https://gym.example.com \
+  bash scripts/seed-program.sh
 ```
 
 **5. Send `/start` to the bot.** It replies with a button that opens the Mini App, and the menu
@@ -138,6 +136,7 @@ Supply secrets through environment variables, never in `appsettings.json`:
 | `Jwt__SigningKey` | Access-token signing key, at least 32 bytes |
 | `MiniApp__Url` | HTTPS URL the `/start` button opens |
 | `MYGYM_DOMAIN` | The hostname Caddy serves and obtains a certificate for |
+| `POSTGRES_HOST_PORT` | Host port for PostgreSQL, bound to `127.0.0.1` only; default 5432 |
 
 ## Deliberately not built
 
