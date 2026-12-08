@@ -8,8 +8,9 @@ Telegram Mini App client) are implemented, and both have now met real infrastruc
 - the whole stack (PostgreSQL, the API, and Caddy serving the Mini App) ran under Docker Compose,
   and the critical path passed a smoke test through it.
 
-What is still unproven is the Mini App inside real Telegram. This document records what is
-verified, what is not, and what to do next.
+The pass inside real Telegram is under way. It has already found one defect: the webhook rejected
+every real `/start`, which is now fixed. This document records what is verified, what is not, and
+what to do next.
 
 ## Verification state — read this first
 
@@ -19,7 +20,7 @@ verified, what is not, and what to do next.
 | **Mini App, passing** | **194 tests**, typecheck clean, production build clean |
 | **Local stack** | `docker compose up --build` runs PostgreSQL, the API and Caddy. Both images and the Caddyfile have run, and the critical path passed a smoke test through Caddy on one origin |
 | **CI** | **Green for the first time.** All three jobs passed: 315/315 tests on `ubuntu-latest`, both Docker image builds, and the Caddyfile validation |
-| **Never run on a real device** | The Mini App inside Telegram. **This is the next step**; see [the device pass](#next-the-mini-app-on-a-real-device) |
+| **Real device** | **In progress.** The bot is live through a Cloudflare quick tunnel with the program seeded. The pass has already found and fixed one defect: [the webhook rejected every real `/start`](#the-device-pass-the-webhook-rejected-every-real-start). The walk through the critical path on the phone is pending |
 
 Verified on the development machine (Windows 11, .NET SDK 10.0.301, Node 24.18, Docker 29.5.3 with
 Compose v5.1.4) and in CI ([run 48016524003](https://github.com/akmalnodirov/MyGym/actions/runs/48016524003),
@@ -109,6 +110,23 @@ Run through Caddy at `https://localhost`, against the composed stack:
 
 The same smoke test also passed in the mode the device pass below uses: `MYGYM_DOMAIN=:80`, plain
 HTTP, and a made-up `*.trycloudflare.com` `Host` header.
+
+### The device pass: the webhook rejected every real `/start`
+
+The first real `/start` from Telegram got a 400, so the bot never answered with the Mini App
+button.
+
+- **Cause.** `Program.cs` registers a global `JsonStringEnumConverter` for the API's own enums.
+  System.Text.Json ranks a converter registered in the options above the converters Telegram.Bot
+  declares on its enum types, so binding `Update` through the host's options lost Telegram.Bot's
+  snake_case enum handling.
+  - `"private"` still parsed, case-insensitively.
+  - `"bot_command"`, the entity type every real `/start` carries, did not.
+- **Why the tests missed it.** `WebhookTests` used a hand-written update with no `entities`.
+- **Fix.** The webhook now deserializes the body with Telegram.Bot's own `JsonBotAPI.Options`, and the
+  API's JSON contract is untouched. It still answers 415 for a non-JSON body, 400 for malformed JSON
+  and 413 over the 64 KiB limit, as model binding did.
+- **The test** now posts an update shaped exactly like the one Telegram sent.
 
 ## Next: the Mini App on a real device
 
@@ -205,6 +223,8 @@ server.
 - The script registers `<tunnel>/api/telegram/webhook` and points the chat menu button at the Mini
   App.
 - It then reads the registration back. `last_error_message` should be empty.
+- It registers with `drop_pending_updates`, so a `/start` sent before this step never gets an
+  answer. Send `/start` again afterwards.
 
 **7. Walk the critical path in Telegram.**
 
