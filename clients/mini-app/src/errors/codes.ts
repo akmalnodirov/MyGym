@@ -89,9 +89,12 @@ const CODES: Record<string, CodeEntry> = {
   // ── Profile ─────────────────────────────────────────────────────────────
   "profile.time_zone_unknown": { message: "That time zone is not recognised.", recovery: "none" },
   "profile.weight_unit_invalid": { message: "Choose either kilograms or pounds.", recovery: "none" },
-  "profile.birth_year_out_of_bounds": { message: "That birth year is out of range.", recovery: "none" },
+  "profile.birth_year_out_of_bounds": { message: "Birth year must be between 1920 and 2020.", recovery: "none" },
   "profile.available_days_out_of_bounds": { message: "Training days must be between 1 and 7.", recovery: "none" },
-  "profile.session_minutes_out_of_bounds": { message: "That session length is out of range.", recovery: "none" },
+  "profile.session_minutes_out_of_bounds": {
+    message: "Session length must be between 20 and 240 minutes.",
+    recovery: "none",
+  },
   "profile.experience_level_invalid": { message: "Choose an experience level from the list.", recovery: "none" },
 };
 

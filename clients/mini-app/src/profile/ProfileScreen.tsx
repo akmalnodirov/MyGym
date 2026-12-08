@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { components } from "../api/generated";
 import { useProfile } from "../api/queries";
 import { useUpdateProfile } from "../api/mutations";
@@ -87,6 +87,13 @@ export function ProfileScreen({ onSaved }: { onSaved: () => void }) {
   const set = <K extends keyof Draft>(key: K, value: Draft[K]): void =>
     setDraft({ ...draft, [key]: value });
 
+  // The banner sits above the form, out of view once the form is scrolled to the lower fields, so
+  // a value the server rejected is also explained next to its own field.
+  const fieldError = (code: string): ReactNode =>
+    update.error?.errorCode === code ? (
+      <span className="field__error">{messageForCode(code)}</span>
+    ) : null;
+
   return (
     <div className="screen">
       <header className="session__header">
@@ -155,9 +162,12 @@ export function ProfileScreen({ onSaved }: { onSaved: () => void }) {
           className="field__control"
           type="number"
           inputMode="numeric"
+          min="1920"
+          max="2020"
           value={draft.birthYear}
           onChange={(event) => set("birthYear", event.target.value)}
         />
+        {fieldError("profile.birth_year_out_of_bounds")}
       </label>
 
       <label className="field">
@@ -171,6 +181,7 @@ export function ProfileScreen({ onSaved }: { onSaved: () => void }) {
           value={draft.availableDaysPerWeek}
           onChange={(event) => set("availableDaysPerWeek", event.target.value)}
         />
+        {fieldError("profile.available_days_out_of_bounds")}
       </label>
 
       <label className="field">
@@ -179,9 +190,12 @@ export function ProfileScreen({ onSaved }: { onSaved: () => void }) {
           className="field__control"
           type="number"
           inputMode="numeric"
+          min="20"
+          max="240"
           value={draft.sessionMinutes}
           onChange={(event) => set("sessionMinutes", event.target.value)}
         />
+        {fieldError("profile.session_minutes_out_of_bounds")}
       </label>
 
       <label className="field">
@@ -191,9 +205,7 @@ export function ProfileScreen({ onSaved }: { onSaved: () => void }) {
           value={draft.timeZoneId}
           onChange={(event) => set("timeZoneId", event.target.value)}
         />
-        {update.error?.errorCode === "profile.time_zone_unknown" ? (
-          <span className="field__error">{messageForCode("profile.time_zone_unknown")}</span>
-        ) : null}
+        {fieldError("profile.time_zone_unknown")}
       </label>
     </div>
   );

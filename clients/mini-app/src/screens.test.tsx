@@ -329,6 +329,46 @@ describe("the Profile screen", () => {
     await waitFor(() => expect(screen.getAllByText(message).length).toBeGreaterThan(0));
     expect(document.querySelector(".field__error")).toHaveTextContent(message);
   });
+
+  // Found on a real device: four saves in a row failed with "That session length is out of
+  // range." The message named no range, and it showed only in the banner above the form, out of
+  // view of the field. A rejected range now says what is allowed, next to the field it belongs to.
+  test.each([
+    {
+      label: /Minutes per session/,
+      typed: "300",
+      errorCode: "profile.session_minutes_out_of_bounds",
+      message: "Session length must be between 20 and 240 minutes.",
+    },
+    {
+      label: /Birth year/,
+      typed: "1900",
+      errorCode: "profile.birth_year_out_of_bounds",
+      message: "Birth year must be between 1920 and 2020.",
+    },
+    {
+      label: /Training days per week/,
+      typed: "9",
+      errorCode: "profile.available_days_out_of_bounds",
+      message: "Training days must be between 1 and 7.",
+    },
+  ])("a rejected $errorCode names the allowed range next to its field", async ({ label, typed, errorCode, message }) => {
+    server.use(
+      http.patch("/api/me", () =>
+        HttpResponse.json({ title: "Validation failed", status: 422, errorCode }, { status: 422 }),
+      ),
+    );
+
+    mount(<ProfileScreen onSaved={noop} />);
+    await screen.findByDisplayValue("Kilograms");
+    const field = screen.getByRole("spinbutton", { name: label });
+
+    await userEvent.clear(field);
+    await userEvent.type(field, typed);
+    runtime.mainButton.click();
+
+    await waitFor(() => expect(field.closest("label")).toHaveTextContent(message));
+  });
 });
 
 describe("authentication wiring", () => {
