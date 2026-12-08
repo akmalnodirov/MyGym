@@ -19,16 +19,21 @@ public class WebhookTests(PostgresFixture postgres) : IAsyncLifetime
 
     public async ValueTask DisposeAsync() => await _api.DisposeAsync();
 
+    // Shaped like the update Telegram really sends for "/start", captured from a live bot. The
+    // earlier hand-written payload had no `entities`, so it never carried the "bot_command" entity
+    // type every real "/start" has -- which the host's JSON options could not read, so the webhook
+    // answered every real "/start" with 400 while this test passed.
     private static object StartUpdate() => new
     {
         update_id = 1,
         message = new
         {
             message_id = 1,
+            from = new { id = 555L, is_bot = false, first_name = "Akmal", username = "athlete", language_code = "en" },
+            chat = new { id = 555L, first_name = "Akmal", username = "athlete", type = "private" },
             date = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            chat = new { id = 555L, type = "private" },
-            from = new { id = 555L, is_bot = false, first_name = "Akmal" },
-            text = "/start"
+            text = "/start",
+            entities = new[] { new { offset = 0, length = 6, type = "bot_command" } }
         }
     };
 

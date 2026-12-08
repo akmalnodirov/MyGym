@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using MyGym.Shared.Infrastructure.Auth;
@@ -43,11 +44,33 @@ public static class TelegramWebhookEndpoints
     public static void MapTelegramWebhook(this IEndpointRouteBuilder app)
     {
         app.MapPost(WebhookPath, async (
-                Update update,
+                HttpRequest request,
                 IOptions<MiniAppOptions> miniApp,
                 ITelegramBotClient bot,
                 CancellationToken ct) =>
             {
+                if (!request.HasJsonContentType())
+                {
+                    return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+                }
+
+                Update? update;
+                try
+                {
+                    update = await ReadUpdateAsync(request.Body, ct);
+                }
+                catch (BadHttpRequestException ex)
+                {
+                    // The body outgrew the request-size limit below while being read: 413, as model
+                    // binding answered, rather than the 500 the exception handler would make of it.
+                    return Results.StatusCode(ex.StatusCode);
+                }
+
+                if (update is null)
+                {
+                    return Results.BadRequest();
+                }
+
                 if (update.Message?.Text is "/start" && update.Message.Chat.Id is var chatId)
                 {
                     await bot.SendMessage(
@@ -69,6 +92,26 @@ public static class TelegramWebhookEndpoints
             // Telegram's contract, not ours, and no client of ours ever calls it.
             .ExcludeFromDescription()
             .WithMetadata(new RequestSizeLimitAttribute(64 * 1024));
+    }
+
+    /// <summary>
+    /// Reads the update with Telegram.Bot's own serializer options instead of binding it through
+    /// the host's. The host registers a global <c>JsonStringEnumConverter</c> for its own enums,
+    /// and a converter registered in the options outranks the converters Telegram.Bot declares on
+    /// its enum types, so binding <see cref="Update"/> that way failed on snake_case values such as
+    /// the "bot_command" entity every real "/start" carries: the webhook answered each one with 400.
+    /// Returns null for a body that is not a JSON update.
+    /// </summary>
+    private static async Task<Update?> ReadUpdateAsync(Stream body, CancellationToken ct)
+    {
+        try
+        {
+            return await JsonSerializer.DeserializeAsync<Update>(body, JsonBotAPI.Options, ct);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
