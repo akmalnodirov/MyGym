@@ -170,11 +170,14 @@ mode it relies on has been verified, as described under the smoke test.
 **5. Seed the program under your id.**
 
 ```bash
-set -a; . <(tr -d '\r' < .env); set +a
-BOT_TOKEN="$TELEGRAM_BOT_TOKEN" TELEGRAM_USER_ID=<your id> FIRST_NAME=<your first name> \
-  API_BASE_URL=http://localhost bash scripts/seed-program.sh
+( set -a; . <(tr -d '\r' < .env); set +a
+  BOT_TOKEN="$TELEGRAM_BOT_TOKEN" TELEGRAM_USER_ID=<your id> FIRST_NAME=<your first name> \
+    API_BASE_URL=http://localhost bash scripts/seed-program.sh )
 ```
 
+- **Why the parentheses.** They keep the exported values out of your terminal. Docker Compose
+  prefers shell variables over `.env`, so values left behind would silently override every later
+  edit to `.env`, such as a new tunnel URL or the step 8 revert.
 - **Why `tr`.** It strips Windows line endings, which a Windows editor adds to `.env` and which would
   otherwise end up inside every value.
 - **The token.** It must be the one the API now has; a sign-in failure here means the two differ.
@@ -192,9 +195,9 @@ server.
 **6. Register the webhook and the menu button.**
 
 ```bash
-set -a; . <(tr -d '\r' < .env); set +a
-BOT_TOKEN="$TELEGRAM_BOT_TOKEN" PUBLIC_URL="$MINIAPP_URL" \
-  WEBHOOK_SECRET="$TELEGRAM_WEBHOOK_SECRET" bash scripts/set-webhook.sh
+( set -a; . <(tr -d '\r' < .env); set +a
+  BOT_TOKEN="$TELEGRAM_BOT_TOKEN" PUBLIC_URL="$MINIAPP_URL" \
+    WEBHOOK_SECRET="$TELEGRAM_WEBHOOK_SECRET" bash scripts/set-webhook.sh )
 ```
 
 - `.env` already holds a generated `TELEGRAM_WEBHOOK_SECRET`, and the API was started with it.
@@ -228,8 +231,8 @@ take percentages of (follow-up 18).
 2. Delete the webhook, so Telegram stops retrying a URL that no longer exists:
 
    ```bash
-   set -a; . <(tr -d '\r' < .env); set +a
-   BOT_TOKEN="$TELEGRAM_BOT_TOKEN" bash scripts/set-webhook.sh --delete
+   ( set -a; . <(tr -d '\r' < .env); set +a
+     BOT_TOKEN="$TELEGRAM_BOT_TOKEN" bash scripts/set-webhook.sh --delete )
    ```
 
 3. Set `MYGYM_DOMAIN=` back to empty and run `docker compose up -d web` to return to
