@@ -30,12 +30,15 @@ jobs:
       - name: Test
         run: dotnet test --no-build --configuration Release --report-xunit-trx
 
+      # A missing report fails the job instead of only warning, so a test step that silently stops
+      # writing TRX cannot hide behind a green run.
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-results
           path: TestResults/*.trx
+          if-no-files-found: error
 
       # Minor fix-before-merge item 9: the Dockerfile has never actually been executed anywhere —
       # not in CI, and not locally, since Docker cannot start on the implementer's machine (WSL
