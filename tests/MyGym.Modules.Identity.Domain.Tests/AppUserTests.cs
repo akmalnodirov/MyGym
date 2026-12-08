@@ -35,6 +35,20 @@ public class AppUserTests
         raised.TelegramUserId.ShouldBe(42L);
     }
 
+    [Fact]
+    public void Each_registered_user_gets_its_own_default_profile_instance()
+    {
+        // The profile and its loading increment are EF Core owned entities, which are tracked by
+        // reference: one instance shared by two users makes the second Add throw as soon as both
+        // users are tracked by the same DbContext. Equal values are fine; the same object is not.
+        var first = AppUser.Register(1L, "A", null, null, Now).Value;
+        var second = AppUser.Register(2L, "B", null, null, Now).Value;
+
+        second.Profile.ShouldBe(first.Profile);
+        second.Profile.ShouldNotBeSameAs(first.Profile);
+        second.Profile.LoadingIncrement.ShouldNotBeSameAs(first.Profile.LoadingIncrement);
+    }
+
     [Theory]
     [InlineData(0L)]
     [InlineData(-1L)]

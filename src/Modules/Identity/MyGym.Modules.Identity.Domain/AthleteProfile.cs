@@ -58,7 +58,13 @@ public sealed class AthleteProfile : ValueObject
     public int? SessionMinutes { get; }
     public string TimeZoneId { get; }
 
-    public static AthleteProfile Default { get; } = new(
+    /// <summary>
+    /// A new instance on every access, never a shared one. The profile is mapped as an EF Core
+    /// owned entity, and owned entities are tracked by reference: a single instance handed to every
+    /// registered user makes the second user's <c>Add</c> throw once both are tracked by the same
+    /// <c>DbContext</c>. Equality is structural, so callers comparing against this still work.
+    /// </summary>
+    public static AthleteProfile Default => new(
         null, null, WeightUnit.Kilograms, WeightIncrement.DefaultKg,
         ExperienceLevel.Beginner, null, null, "UTC");
 

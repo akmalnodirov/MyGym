@@ -19,7 +19,13 @@ public sealed class WeightIncrement : ValueObject
     public decimal Value { get; }
     public WeightUnit Unit { get; }
 
-    public static WeightIncrement DefaultKg { get; } = new(2.5m, WeightUnit.Kilograms);
+    /// <summary>
+    /// A new instance on every access, never a shared one: Identity maps an athlete's loading
+    /// increment as an EF Core owned entity, which is tracked by reference, so one instance shared
+    /// by two profiles fails as soon as both are tracked by the same <c>DbContext</c>. Equality is
+    /// structural, so comparisons against this are unaffected.
+    /// </summary>
+    public static WeightIncrement DefaultKg => new(2.5m, WeightUnit.Kilograms);
 
     public static Result<WeightIncrement> Create(decimal value, WeightUnit unit)
     {
