@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MyGym.Modules.Training.Domain;
 using MyGym.Modules.Training.Domain.Programs;
 using MyGym.Modules.Training.Domain.Sessions;
 using MyGym.Modules.Training.Domain.ValueObjects;
@@ -157,9 +158,13 @@ public class TrainingPersistenceTests(PostgresFixture fixture) : IAsyncLifetime
         context.Sessions.Add(first);
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
+        // TrainingDbContext.SaveChangesAsync turns a unique violation into this exception only when
+        // the violated constraint is exactly ix_sessions_user_id_in_progress
+        // (WorkoutSessionConfiguration.InProgressIndexName). Any other constraint rethrows the raw
+        // DbUpdateException and a missing index throws nothing, so a wrong or missing index still
+        // fails this test.
         context.Sessions.Add(second);
-        var exception = await Should.ThrowAsync<DbUpdateException>(() => context.SaveChangesAsync());
-        exception.InnerException!.Message.ShouldContain("ix_sessions_user_id_in_progress");
+        await Should.ThrowAsync<SessionAlreadyInProgressConflictException>(() => context.SaveChangesAsync());
     }
 
     [Fact]
