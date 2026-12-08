@@ -406,6 +406,11 @@ Deliberately deferred, recorded rather than forgotten.
 23. **CI's actions target the deprecated Node 20 runtime.** GitHub now forces `checkout`,
     `setup-dotnet` and `upload-artifact` v4 onto Node 24, with a warning; move them to their current
     major versions.
+24. **Nothing comes back after a reboot.** No service in `docker-compose.yml` sets a `restart`
+    policy, so after the host or the Docker daemon restarts, the database, API and Caddy all stay
+    down until someone runs `docker compose up -d` again. On a server that means the bot goes silent
+    after every reboot. `restart: unless-stopped` on all three would fix it. The quick tunnel used
+    for the device pass is no better: it runs with `--rm`, and a new one gets a new address.
 
 Roughly 23 further minor backend findings are triaged and recorded in the ledger at
 `.superpowers/sdd/2026-11-21-workout-logger-backend/progress.md`.
