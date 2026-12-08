@@ -32,19 +32,35 @@
 	handle {
 		root * /srv
 
-		# Content-hashed filenames, so they can never go stale.
-		@immutable path /assets/*
-		header @immutable Cache-Control "public, max-age=31536000, immutable"
+		# Content-hashed filenames, so a file that exists can never go stale. A missing one is a
+		# plain, uncached 404 -- never index.html: answering an old asset name with HTML under a
+		# year-long immutable header pinned a broken response in the client's cache after a
+		# deploy (or a rollback), with nothing short of clearing the webview's cache to undo it.
+		@asset {
+			path /assets/*
+			file
+		}
+		handle @asset {
+			header Cache-Control "public, max-age=31536000, immutable"
+			file_server
+		}
+		handle /assets/* {
+			respond 404
+		}
 
+		# Everything else is the single-page client. Unknown paths fall back to index.html rather
+		# than 404ing, because the router owns /sessions/:id and friends, and Telegram can open the
+		# app on a start-parameter path the server knows nothing about.
+		#
 		# index.html must not be cached, or a deploy would leave clients loading the previous
-		# bundle's asset names.
-		header /index.html Cache-Control "no-cache"
-
-		# A single-page client: unknown paths fall back to index.html rather than 404ing, because
-		# the router owns /sessions/:id and friends, and Telegram can open the app on a
-		# start-parameter path the server knows nothing about.
-		try_files {path} /index.html
-		file_server
+		# bundle's asset names. The header is set on every path here, not matched on
+		# /index.html: Caddy evaluates `header` before try_files rewrites the path, so a
+		# /index.html matcher never saw "/" or a client route -- the only ways the app is opened.
+		handle {
+			header Cache-Control "no-cache"
+			try_files {path} /index.html
+			file_server
+		}
 	}
 
 	# ── Headers ───────────────────────────────────────────────────────────
