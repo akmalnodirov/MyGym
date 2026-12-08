@@ -58,7 +58,12 @@ public sealed class Weight : ValueObject, IComparable<Weight>
     public decimal Value { get; }
     public WeightUnit Unit { get; }
 
-    public static Weight Zero { get; } = new(0m, WeightUnit.Kilograms);
+    /// <summary>
+    /// A new instance on every access, never a shared one, for the same reason as
+    /// <see cref="WeightIncrement.DefaultKg"/>: Identity maps an athlete's bodyweight as an EF Core
+    /// owned entity, so one shared instance would fail the second profile that used it.
+    /// </summary>
+    public static Weight Zero => new(0m, WeightUnit.Kilograms);
 
     public static Result<Weight> Create(decimal value, WeightUnit unit)
     {
