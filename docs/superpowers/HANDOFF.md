@@ -10,10 +10,11 @@ Telegram Mini App client) are implemented, and both have now met real infrastruc
 
 The bot now runs on the owner's server rather than the development machine; see
 [the deployment](#deployment-on-the-owners-server). The pass inside real Telegram is under way. It
-has found two defects so far, both fixed:
+has found three defects so far, all fixed:
 
 - the webhook rejected every real `/start`;
-- profile saves failed without saying which value was wrong.
+- profile saves failed without saying which value was wrong;
+- a visit from a plain browser said only "Something went wrong".
 
 This document records what is verified, what is not, and what to do next.
 
@@ -22,11 +23,11 @@ This document records what is verified, what is not, and what to do next.
 | | |
 |---|---|
 | **Backend, passing** | **315 tests**: 261 unit, architecture and API tests, plus **54 integration tests** against PostgreSQL 17 through Testcontainers. Clean build, 0 warnings |
-| **Mini App, passing** | **197 tests**, typecheck clean, production build clean |
+| **Mini App, passing** | **199 tests**, typecheck clean, production build clean |
 | **Local stack** | `docker compose up --build` runs PostgreSQL, the API and Caddy. Both images and the Caddyfile have run, and the critical path passed a smoke test through Caddy on one origin |
 | **CI** | **Green for the first time.** All three jobs passed: 315/315 tests on `ubuntu-latest`, both Docker image builds, and the Caddyfile validation |
-| **Deployed** | On the owner's server, behind its nginx, with the program seeded; see [the deployment](#deployment-on-the-owners-server). Switched over on 2026-12-10: the webhook and the menu button point at the server, and the owner opened the app from Telegram on Android against it. The development machine's stack is stopped |
-| **Real device** | **In progress.** The owner has opened the app and browsed the program on Android. Two defects found and fixed: [the webhook rejected every real `/start`](#the-device-pass-the-webhook-rejected-every-real-start), and [profile saves failed without saying why](#the-device-pass-profile-saves-failed-without-saying-why). The walk through a whole workout is pending |
+| **Deployed** | On the owner's server, behind its nginx, with the program seeded; see [the deployment](#deployment-on-the-owners-server). Switched over on 2026-12-10: the webhook and the menu button point at the server, and the owner opened the app from Telegram on Android against it. The development machine's stack is stopped. Runs `f8b4288`; see [what runs](#deployment-on-the-owners-server) |
+| **Real device** | **In progress.** The owner has opened the app and browsed the program on Android. Three defects found and fixed: [the webhook rejected every real `/start`](#the-device-pass-the-webhook-rejected-every-real-start), [profile saves failed without saying why](#the-device-pass-profile-saves-failed-without-saying-why), and [a browser visit said only "Something went wrong"](#the-device-pass-a-browser-visit-said-only-something-went-wrong). The walk through a whole workout is pending |
 
 Verified on the development machine (Windows 11, .NET SDK 10.0.301, Node 24.18, Docker 29.5.3 with
 Compose v5.1.4) and in CI ([run 48016524003](https://github.com/akmalnodirov/MyGym/actions/runs/48016524003),
@@ -146,6 +147,23 @@ change.
   - It showed only in the banner above the form, out of view of the field.
 - **Fix.** A rejected birth year or session length now names the range the API accepts, and every
   range-checked field shows its error next to the field, as the time zone already did.
+
+### The device pass: a browser visit said only "Something went wrong"
+
+The owner typed the site's address into a desktop browser and got "Something went wrong. Try
+again.", with a retry that could never succeed.
+
+- **Cause.** `index.html` loads Telegram's `telegram-web-app.js` in every browser. The script
+  defines `window.Telegram.WebApp` outside Telegram too, with an empty `initData`.
+  - The runtime's check for a missing object therefore never fired.
+  - The app sent the empty `initData` to `/api/auth/telegram`, got a 400, and showed its generic
+    error.
+- **Fix.** `createRealRuntime` now treats an empty `initData` as a visit from outside Telegram. The
+  app shows "Open MyGym from the bot in Telegram." before any request is made.
+- **Launches from Telegram are unchanged.** An empty `initData` was already rejected by the API, and
+  the new check reads the same value at the same moment.
+- **Verified** on the live site in headless Edge: the message renders, and the server logged no
+  sign-in request from that visit.
 
 ## Next: the Mini App on a real device
 
@@ -339,6 +357,21 @@ spare memory, and other apps need it.
    - set `IMAGE_TAG=<tag>` in `.env`;
    - run `docker compose up -d --no-build`.
 
+**Rebuild only what changed.** The base images float (`dotnet/aspnet:10.0`, `caddy:2-alpine`,
+`node:22-alpine`), so a rebuild with no code change can still ship a new runtime.
+
+- When only the Mini App changed, ship only the web image.
+- Re-tag the running API image with the new commit on the server
+  (`docker tag mygym-api:<old> mygym-api:<new>`) before setting `IMAGE_TAG`.
+
+**What runs** (2026-12-10):
+
+- `IMAGE_TAG=f8b4288`.
+- The API image is the `ac5b754` build re-tagged, on .NET 10.0.12. A fresh build would bring 10.0.16
+  (follow-up 15).
+- Both `ac5b754` images stay loaded for a rollback: set `IMAGE_TAG=ac5b754`, then run
+  `docker compose up -d --no-build`.
+
 **The webhook.** It is registered from the server, so its secret never leaves it:
 
 ```bash
@@ -451,6 +484,11 @@ Deliberately deferred, recorded rather than forgotten.
     - Suggested, not applied: `"sdk": { "version": "10.0.301", "rollForward": "latestFeature" }`,
       which accepts any newer 10.0 SDK. Optionally point `setup-dotnet` at it with
       `global-json-file`.
+    - **The base images float too.** Two builds two days apart moved the API from .NET 10.0.12 to
+      10.0.16 with no code change.
+      - The live API runs 10.0.12.
+      - Rolling out 10.0.16 is its own release: rebuild the API image, run the suites, deploy,
+        verify.
 16. **Mini App writes do not survive a cold start.** A failed set retries while the app is open, but
     is not persisted to disk. The `clientSetId` idempotency key makes durable queueing a later
     addition rather than a rewrite.
@@ -509,12 +547,18 @@ Deliberately deferred, recorded rather than forgotten.
     - Installing `systemd-timesyncd` there would also upgrade systemd and six related packages,
       because the host is behind on updates. That is maintenance of a shared host, so it is the
       owner's decision; it was kept out of `root-setup.sh` deliberately.
-28. **Opened outside Telegram, the app says only "Something went wrong. Try again."**
-    - A plain browser tab has no `initData`. The sign-in request fails validation with a 400, and
-      the app shows its generic error. The owner hit this on 2026-12-10 by typing the site's
-      address into a desktop browser.
-    - Check for an empty `initData` before calling the API, and tell the user to open the app from
-      the bot.
+28. **Fixed in `f8b4288`.** Opened outside Telegram, the app said only "Something went wrong. Try
+    again."; see [the device pass](#the-device-pass-a-browser-visit-said-only-something-went-wrong).
+29. **The Mini App's image build can read local `.env` files.**
+    - `clients/mini-app/.dockerignore` excludes only `node_modules/`, `dist/` and `.git/`.
+    - `vite build` reads `.env`, `.env.local` and `.env.production*`. A local file holding
+      `VITE_DEV_BOT_TOKEN` would put a bot token into the public bundle.
+    - None exists today: the README sets these variables on the command line.
+    - Add `.env*` to that `.dockerignore`.
+30. **Two leftovers of the belief that the SDK object exists only inside Telegram.**
+    - The missing-SDK error still shows the `VITE_TELEGRAM_FAKE=1` hint in production. A visitor
+      sees it if telegram.org's script fails to load.
+    - The header comment of `src/telegram/runtime.ts` still states the old belief.
 
 Roughly 23 further minor backend findings are triaged and recorded in the ledger at
 `.superpowers/sdd/2026-11-21-workout-logger-backend/progress.md`.

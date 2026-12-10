@@ -29,8 +29,9 @@ Two independent fakes, because two independent things are missing outside Telegr
 - **`VITE_USE_MSW=1`** makes Mock Service Worker answer the API from fixtures. It intercepts at the
   network boundary, so the app always speaks real HTTP and there is no mock-shaped code path in the
   production bundle.
-- **`VITE_TELEGRAM_FAKE=1`** supplies a fake `TelegramRuntime`. `window.Telegram.WebApp` does not
-  exist in a normal browser, so without this the app refuses to start and says so.
+- **`VITE_TELEGRAM_FAKE=1`** supplies a fake `TelegramRuntime`. Telegram's script defines
+  `window.Telegram.WebApp` in a normal browser too, but its `initData` is empty there, so without
+  this the app refuses to start and says to open it from the bot.
 
 ### Against a real local API
 
