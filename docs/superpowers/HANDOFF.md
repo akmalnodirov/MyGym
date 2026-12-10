@@ -8,19 +8,25 @@ Telegram Mini App client) are implemented, and both have now met real infrastruc
 - the whole stack (PostgreSQL, the API, and Caddy serving the Mini App) ran under Docker Compose,
   and the critical path passed a smoke test through it.
 
-The pass inside real Telegram is under way. It has already found one defect: the webhook rejected
-every real `/start`, which is now fixed. This document records what is verified, what is not, and
-what to do next.
+The bot now runs on the owner's server rather than the development machine; see
+[the deployment](#deployment-on-the-owners-server). The pass inside real Telegram is under way. It
+has found two defects so far, both fixed:
+
+- the webhook rejected every real `/start`;
+- profile saves failed without saying which value was wrong.
+
+This document records what is verified, what is not, and what to do next.
 
 ## Verification state — read this first
 
 | | |
 |---|---|
 | **Backend, passing** | **315 tests**: 261 unit, architecture and API tests, plus **54 integration tests** against PostgreSQL 17 through Testcontainers. Clean build, 0 warnings |
-| **Mini App, passing** | **194 tests**, typecheck clean, production build clean |
+| **Mini App, passing** | **197 tests**, typecheck clean, production build clean |
 | **Local stack** | `docker compose up --build` runs PostgreSQL, the API and Caddy. Both images and the Caddyfile have run, and the critical path passed a smoke test through Caddy on one origin |
 | **CI** | **Green for the first time.** All three jobs passed: 315/315 tests on `ubuntu-latest`, both Docker image builds, and the Caddyfile validation |
-| **Real device** | **In progress.** The bot is live through a Cloudflare quick tunnel with the program seeded. The pass has already found and fixed one defect: [the webhook rejected every real `/start`](#the-device-pass-the-webhook-rejected-every-real-start). The walk through the critical path on the phone is pending |
+| **Deployed** | On the owner's server, behind its nginx, with the program seeded; see [the deployment](#deployment-on-the-owners-server). Switched over on 2026-12-10: the webhook and the menu button point at the server, and the owner opened the app from Telegram on Android against it. The development machine's stack is stopped |
+| **Real device** | **In progress.** The owner has opened the app and browsed the program on Android. Two defects found and fixed: [the webhook rejected every real `/start`](#the-device-pass-the-webhook-rejected-every-real-start), and [profile saves failed without saying why](#the-device-pass-profile-saves-failed-without-saying-why). The walk through a whole workout is pending |
 
 Verified on the development machine (Windows 11, .NET SDK 10.0.301, Node 24.18, Docker 29.5.3 with
 Compose v5.1.4) and in CI ([run 48016524003](https://github.com/akmalnodirov/MyGym/actions/runs/48016524003),
@@ -128,13 +134,31 @@ button.
   and 413 over the 64 KiB limit, as model binding did.
 - **The test** now posts an update shaped exactly like the one Telegram sent.
 
+### The device pass: profile saves failed without saying why
+
+The owner's first four profile saves all failed with 422, and the app gave no way to tell what to
+change.
+
+- **Cause.** A session length outside 20–240 minutes. The access log holds no request bodies, but
+  each validation error has its own response size, and all four failures matched
+  `profile.session_minutes_out_of_bounds` byte for byte.
+  - The app's message, "That session length is out of range.", named no range.
+  - It showed only in the banner above the form, out of view of the field.
+- **Fix.** A rejected birth year or session length now names the range the API accepts, and every
+  range-checked field shows its error next to the field, as the time zone already did.
+
 ## Next: the Mini App on a real device
+
+**The bot now runs on the owner's server.** These steps are how it was first brought up, through a
+tunnel from the development machine, and they still work for a separate test bot. Never run them
+with the production token: `set-webhook.sh` moves both the webhook and the menu button, so the live
+bot would start answering from wherever the tunnel points.
 
 Run everything from the repository root in **Git Bash**. Steps 1 and 2 need your Telegram account.
 Step 3 opens a public tunnel to this machine.
 
 **0. The stack is running.** `docker compose up -d --build`, with `.env` filled in from
-`.env.example`. On the development machine it already is.
+`.env.example`. On the development machine it is stopped now that the server runs the bot.
 
 **1. Create the bot.**
 
@@ -245,7 +269,8 @@ Things most likely to differ from the fake runtime:
 Expected on the first session: warm-ups read `0kg`, because there is no earlier working weight to
 take percentages of (follow-up 18).
 
-**8. Afterwards.**
+**8. Afterwards**, for a test bot only. With the production token, deleting the webhook would take
+the live bot down.
 
 1. Ctrl+C stops the tunnel.
 2. Delete the webhook, so Telegram stops retrying a URL that no longer exists:
@@ -279,8 +304,53 @@ In this order. The numbers refer to the follow-up list below.
 
 Not now: the progress engine, the social layer, the AI coach, and the program authoring UI (11).
 
+## Deployment on the owner's server
+
+The bot runs on a shared Debian server that hosts the owner's other apps. Its address and account
+are recorded outside this public repository.
+
+**Request path.** The host's nginx terminates TLS (certbot) and proxies the whole site to
+`127.0.0.1:3097`. From there the request goes to `web` (Caddy, `MYGYM_DOMAIN=:80`), then the API,
+then PostgreSQL, which is not published to the host.
+
+**What is in `~/mygym`.** A clone of this repository, plus four files that are not in it:
+
+- `docker-compose.override.yml`, which:
+  - restarts every service with Docker;
+  - caps each container's logs at three 10 MB files;
+  - publishes only the loopback port;
+  - removes `build`, so nothing is ever built on the shared host;
+  - takes the PostgreSQL password from `.env`;
+  - pins both images to `IMAGE_TAG`.
+- `nginx-mygym.conf`, the site.
+- `root-setup.sh`, which the owner runs once as root: the deploy account's sudo allows only a
+  few service restarts, so `sudo` refuses it. It installs the site and gets the certificate,
+  changes nothing else on the host, and is safe to run again.
+- `.env`, chmod 600, with its own webhook secret, JWT key and database password. Only the bot
+  token is shared with the development machine.
+
+**Updating.** Build on the development machine and copy the images over. The server has little
+spare memory, and other apps need it.
+
+1. `docker compose build api web`, then tag both images with the commit.
+2. `docker save mygym-api:<tag> mygym-web:<tag> | gzip | ssh <server> 'gunzip | docker load'`.
+3. On the server, in `~/mygym`:
+   - `git pull`, because Caddy reads the Caddyfile from the clone;
+   - set `IMAGE_TAG=<tag>` in `.env`;
+   - run `docker compose up -d --no-build`.
+
+**The webhook.** It is registered from the server, so its secret never leaves it:
+
+```bash
+( set -a; . ./.env; set +a
+  BOT_TOKEN="$TELEGRAM_BOT_TOKEN" PUBLIC_URL="$MINIAPP_URL" WEBHOOK_SECRET="$TELEGRAM_WEBHOOK_SECRET" \
+  python3 scripts/set_webhook.py )
+```
+
 ## Notes for the development machine
 
+- **The stack is stopped** since the switch to the server on 2026-12-10. `docker compose down` kept
+  its volumes. At the switch, its data matched the server's except for three local test accounts.
 - **Port 5432** belongs to a native PostgreSQL, so `.env` sets `POSTGRES_HOST_PORT=55432`.
 - **Port 5199** belongs to another local service, and both `dump-openapi.sh` and `seed-program.sh`
   default to it.
@@ -333,11 +403,21 @@ Deliberately deferred, recorded rather than forgotten.
      limiter (120 requests a minute per IP) throttles them all as one.
    - This is harmless for a single-user device pass. Before real use behind Cloudflare, set Caddy's
      `trusted_proxies` and `client_ip_headers CF-Connecting-IP`.
+   - **The server deployment has the same gap, and more exposure.**
+     - Caddy sees nginx, by way of the Docker gateway, as every client, so all of `/api/*`,
+       Telegram's webhook included, shares one bucket.
+     - The fixed public hostname will draw scanners, and one could get the owner 429s for up to a
+       minute.
+     - The fix needs both Caddy's `trusted_proxies` and `ForwardLimit = 2` on the API's
+       forwarded-headers options, since two proxies now sit in front of it.
+     - A per-IP `limit_req` in the nginx site would cover it on the server alone.
 8. **The PostgreSQL password is in the repository.** `docker-compose.yml` hard-codes it, and the
    repository is public.
    - Binding to loopback removed the exposure.
    - Before any deployment whose data matters, move it into `.env`, for both `POSTGRES_PASSWORD` and
      the API's connection string.
+   - The server deployment already does this in its own override file. The repository's default
+     is unchanged.
 
 ### Missing against the specs
 
@@ -411,6 +491,30 @@ Deliberately deferred, recorded rather than forgotten.
     down until someone runs `docker compose up -d` again. On a server that means the bot goes silent
     after every reboot. `restart: unless-stopped` on all three would fix it. The quick tunnel used
     for the device pass is no better: it runs with `--rm`, and a new one gets a new address.
+    - The server deployment sets the restart policies in its own override file, so this matters
+      for any other deployment of the repository as it stands.
+25. **The production data has one copy.** The database lives in one Docker volume on a shared
+    host, with no backup. Schedule a nightly `pg_dump` that is copied off the host.
+26. **Caddy logs the webhook secret.**
+    - The access log records every request header, `X-Telegram-Bot-Api-Secret-Token` included,
+      and Caddy redacts only `Authorization`- and `Cookie`-type headers by default.
+    - On the server only the `docker` group can read the logs, and it can read the secret from
+      `docker inspect` anyway.
+    - Still, drop the header with a log filter in the Caddyfile.
+27. **The server's clock is not kept in sync.**
+    - Sign-in rejects an `initData` stamped more than a minute ahead of the server's clock. Once
+      the server falls a minute behind, every Mini App sign-in fails while `/start` and `/health`
+      keep working, so it would look like an app bug.
+    - The server runs no NTP client. It was 2 s off on 2026-12-08 and 1 s off on 2026-12-10.
+    - Installing `systemd-timesyncd` there would also upgrade systemd and six related packages,
+      because the host is behind on updates. That is maintenance of a shared host, so it is the
+      owner's decision; it was kept out of `root-setup.sh` deliberately.
+28. **Opened outside Telegram, the app says only "Something went wrong. Try again."**
+    - A plain browser tab has no `initData`. The sign-in request fails validation with a 400, and
+      the app shows its generic error. The owner hit this on 2026-12-10 by typing the site's
+      address into a desktop browser.
+    - Check for an empty `initData` before calling the API, and tell the user to open the app from
+      the bot.
 
 Roughly 23 further minor backend findings are triaged and recorded in the ledger at
 `.superpowers/sdd/2026-11-21-workout-logger-backend/progress.md`.
