@@ -103,6 +103,16 @@ export function createRealRuntime(): TelegramRuntime {
     );
   }
 
+  // index.html loads telegram-web-app.js in every browser, so the object above exists in a plain
+  // tab too. Telegram fills initData on every launch from the bot; without it, sign-in can only
+  // fail, and the generic error that followed told the visitor nothing.
+  if (webApp.initData === "") {
+    throw new Error(
+      "Open MyGym from the bot in Telegram." +
+        (import.meta.env.DEV ? " For local development, run with VITE_TELEGRAM_FAKE=1." : ""),
+    );
+  }
+
   return {
     initData: webApp.initData,
     languageCode: webApp.initDataUnsafe?.user?.language_code ?? null,

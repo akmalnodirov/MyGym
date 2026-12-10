@@ -21,7 +21,9 @@ async function start(): Promise<void> {
     runtime = await resolveRuntime();
   } catch (error) {
     // The one failure the app cannot route around: it is not running inside Telegram and no fake
-    // was requested. Say so plainly rather than rendering a broken shell.
+    // was requested. Say so plainly rather than rendering a broken shell, centred like the app's
+    // other full-screen messages.
+    root.className = "screen screen--centred";
     root.textContent =
       error instanceof Error
         ? error.message
