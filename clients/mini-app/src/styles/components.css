@@ -582,3 +582,81 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* ── Settings (Profile) ───────────────────────────────────────────────── */
+.profile__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.profile__saved {
+  margin: 0;
+  color: var(--text-2);
+  font: var(--text-subhead);
+  animation: fade-in var(--duration-fade) ease-out;
+}
+
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: 52px;
+  padding: var(--space-1) var(--space-4);
+}
+
+.settings-row__label {
+  flex: 1;
+  min-width: 8em;
+}
+
+.settings-row__control {
+  width: 7.5em;
+  min-height: var(--tap);
+  border: 0;
+  border-radius: var(--radius-control);
+  padding: 0 var(--space-3);
+  background: var(--surface-2);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  appearance: none;
+}
+
+.settings-row__control--wide {
+  width: 12em;
+}
+
+.settings-row__select {
+  width: auto;
+  padding-right: var(--space-8);
+  text-align: left;
+  /* A small chevron, drawn in the secondary text colour, where the native arrow was. */
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-2) 50%),
+    linear-gradient(135deg, var(--text-2) 50%, transparent 50%);
+  background-position:
+    calc(100% - 17px) 50%,
+    calc(100% - 12px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.settings-row__control:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.settings-row__error {
+  flex-basis: 100%;
+}
+
+.field__error {
+  color: var(--danger);
+  font: var(--text-footnote);
+}
+
+.list-section + .list-section {
+  margin-top: var(--space-6);
+}

@@ -370,7 +370,7 @@ describe("the History screen", () => {
 
 describe("the Profile screen", () => {
   test("shows the current unit, increment and bodyweight", async () => {
-    mount(<ProfileScreen onSaved={noop} />);
+    mount(<ProfileScreen />);
 
     expect(await screen.findByDisplayValue("Kilograms")).toBeInTheDocument();
     expect(screen.getByDisplayValue("2.5")).toBeInTheDocument();
@@ -385,13 +385,14 @@ describe("the Profile screen", () => {
         return HttpResponse.json(profile);
       }),
     );
-    const onSaved = vi.fn();
-
-    mount(<ProfileScreen onSaved={onSaved} />);
-    await screen.findByDisplayValue("Kilograms");
+    mount(<ProfileScreen />);
+    // Save is offered only once something changed, so change one field.
+    const bodyweight = await screen.findByDisplayValue("74");
+    await userEvent.clear(bodyweight);
+    await userEvent.type(bodyweight, "75");
     runtime.mainButton.click();
 
-    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(body).not.toBeNull());
     // Omitting a field would clear it server-side, so all eight go every time.
     expect(Object.keys(body ?? {}).sort()).toEqual([
       "availableDaysPerWeek",
@@ -414,7 +415,7 @@ describe("the Profile screen", () => {
       }),
     );
 
-    mount(<ProfileScreen onSaved={noop} />);
+    mount(<ProfileScreen />);
     await screen.findByDisplayValue("Kilograms");
 
     await userEvent.selectOptions(screen.getByRole("combobox", { name: /Weight unit/ }), "Pounds");
@@ -424,7 +425,7 @@ describe("the Profile screen", () => {
   });
 
   test("a rejected time zone is shown against the field, not only as a banner", async () => {
-    mount(<ProfileScreen onSaved={noop} />);
+    mount(<ProfileScreen />);
     const field = await screen.findByDisplayValue("Asia/Tashkent");
 
     await userEvent.clear(field);
@@ -434,6 +435,46 @@ describe("the Profile screen", () => {
     const message = "That time zone is not recognised.";
     await waitFor(() => expect(screen.getAllByText(message).length).toBeGreaterThan(0));
     expect(document.querySelector(".field__error")).toHaveTextContent(message);
+  });
+
+  test("Save appears only once something changed", async () => {
+    mount(<ProfileScreen />);
+    await screen.findByDisplayValue("Kilograms");
+
+    expect(runtime.mainButton.visible).toBe(false);
+
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: /Weight unit/ }), "Pounds");
+
+    expect(runtime.mainButton.visible).toBe(true);
+    expect(runtime.mainButton.text).toBe("Save");
+  });
+
+  test("changing a field back hides Save again", async () => {
+    mount(<ProfileScreen />);
+    const bodyweight = await screen.findByDisplayValue("74");
+
+    await userEvent.clear(bodyweight);
+    await userEvent.type(bodyweight, "80");
+    expect(runtime.mainButton.visible).toBe(true);
+
+    await userEvent.clear(bodyweight);
+    await userEvent.type(bodyweight, "74");
+    expect(runtime.mainButton.visible).toBe(false);
+  });
+
+  test("saving stays on Profile and confirms with Saved", async () => {
+    server.use(http.patch("/api/me", () => HttpResponse.json({ ...profile, bodyweight: 76.5 })));
+    mount(<ProfileScreen />);
+    const bodyweight = await screen.findByDisplayValue("74");
+
+    await userEvent.clear(bodyweight);
+    await userEvent.type(bodyweight, "76.5");
+    runtime.mainButton.click();
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Saved");
+    expect(screen.getByRole("heading", { name: "Profile" })).toBeInTheDocument();
+    expect(screen.getByDisplayValue("76.5")).toBeInTheDocument();
+    await waitFor(() => expect(runtime.mainButton.visible).toBe(false));
   });
 
   // Found on a real device: four saves in a row failed with "That session length is out of
@@ -465,7 +506,7 @@ describe("the Profile screen", () => {
       ),
     );
 
-    mount(<ProfileScreen onSaved={noop} />);
+    mount(<ProfileScreen />);
     await screen.findByDisplayValue("Kilograms");
     const field = screen.getByRole("spinbutton", { name: label });
 

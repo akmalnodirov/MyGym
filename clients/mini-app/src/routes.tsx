@@ -129,8 +129,7 @@ function HistoryRoute() {
 }
 
 function ProfileRoute() {
-  const navigate = useNavigate();
-  return <ProfileScreen onSaved={() => void navigate("/", { replace: true })} />;
+  return <ProfileScreen />;
 }
 
 export const routes: RouteObject[] = [
