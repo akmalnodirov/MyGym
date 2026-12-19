@@ -80,7 +80,8 @@
 
 /* ── Grouped lists ────────────────────────────────────────────────────── */
 .list-section + .list-section,
-.hero-card + .list-section {
+.hero-card + .list-section,
+header + .list-section {
   margin-top: var(--space-6);
 }
 
