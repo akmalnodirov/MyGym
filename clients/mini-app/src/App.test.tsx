@@ -173,13 +173,13 @@ describe("the critical path", () => {
     runtime.mainButton.click();
 
     // The session screen, pre-filled.
-    await waitFor(() => expect(screen.getByText("0 / 6 working sets")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/0 of 6 working sets/)).toBeInTheDocument());
     const row = screen.getByTestId(`row-${IDS.benchSessionExerciseId}:Working:0`);
     expect(within(row).getByRole("button", { name: /currently 80 kg/ })).toBeInTheDocument();
 
     // One tap logs it, and the rest timer starts itself.
-    await userEvent.click(within(row).getByRole("button", { name: "Log" }));
-    await waitFor(() => expect(screen.getByText("1 / 6 working sets")).toBeInTheDocument());
+    await userEvent.click(within(row).getByRole("button", { name: "Log working set 1" }));
+    await waitFor(() => expect(screen.getByText(/1 of 6 working sets/)).toBeInTheDocument());
     expect(screen.getByText("Rest 2:00")).toBeInTheDocument();
 
     // Finish, again via the main button.
@@ -203,6 +203,6 @@ describe("the critical path", () => {
     expect(await screen.findByText("Resume workout")).toBeInTheDocument();
     await userEvent.click(screen.getByText("Resume workout"));
 
-    expect(await screen.findByText("0 / 6 working sets")).toBeInTheDocument();
+    expect(await screen.findByText(/0 of 6 working sets/)).toBeInTheDocument();
   });
 });

@@ -99,7 +99,11 @@ function upsertSet(
  */
 export function useLogSet(
   sessionId: string,
-  options?: { onLogged?: (vars: LogSetVars) => void },
+  options?: {
+    onLogged?: (vars: LogSetVars) => void;
+    /** Called when a set stays unsaved (not for session.closed, where the set is dropped). */
+    onFailed?: (error: ApiError) => void;
+  },
 ): UseMutationResult<LoggedSet, ApiError, LogSetVars, LogSetContext> {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -191,6 +195,7 @@ export function useLogSet(
 
       // Everything else: keep the row, mark it unsynced, offer Retry. No rollback.
       pending.setStatus(context.clientSetId, "failed");
+      options?.onFailed?.(error);
     },
   });
 }

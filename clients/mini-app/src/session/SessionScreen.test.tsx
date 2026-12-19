@@ -4,7 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { server } from "../../test/msw/server";
-import { IDS, completedSession } from "../../test/msw/fixtures";
+import { IDS, completedSession, currentSession } from "../../test/msw/fixtures";
 import { createQueryClient } from "../api/queryClient";
 import { AuthProvider } from "../auth/AuthProvider";
 import { clearTokens } from "../auth/tokenStore";
@@ -59,8 +59,10 @@ describe("the session screen", () => {
 
     expect(await screen.findByText("Bench press")).toBeInTheDocument();
     expect(screen.getByText("Incline DB press")).toBeInTheDocument();
-    expect(screen.getByText(/target 3 × 8-10/)).toBeInTheDocument();
-    expect(screen.getByText(/rest 2-3m/)).toBeInTheDocument();
+    // The collapsed card also shows "3 × 8–10", so the target is looked for on the expanded card's
+    // line, the one that carries the rest.
+    expect(screen.getByText(/^3 × 8–10 · /)).toBeInTheDocument();
+    expect(screen.getByText(/rest 2–3 min/)).toBeInTheDocument();
   });
 
   test("pre-fills the first working row at the suggested weight and the bottom of the rep range", async () => {
@@ -91,11 +93,13 @@ describe("the session screen", () => {
     renderScreen(id);
     await screen.findByText("Bench press");
 
-    await userEvent.click(within(firstWorkingRow()).getByRole("button", { name: "Log" }));
+    await userEvent.click(within(firstWorkingRow()).getByRole("button", { name: "Log working set 1" }));
 
-    await waitFor(() => expect(within(firstWorkingRow()).queryByRole("button", { name: "Log" })).toBeNull());
-    expect(within(firstWorkingRow()).getByText(/80kg × 8/)).toBeInTheDocument();
-    expect(screen.getByText("1 / 6 working sets")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(firstWorkingRow()).queryByRole("button", { name: "Log working set 1" })).toBeNull(),
+    );
+    expect(within(firstWorkingRow()).getByText(/80 kg × 8/)).toBeInTheDocument();
+    expect(screen.getByText(/1 of 6 working sets/)).toBeInTheDocument();
   });
 
   test("logging a set starts the rest timer for that exercise's prescribed minimum", async () => {
@@ -104,11 +108,11 @@ describe("the session screen", () => {
     await screen.findByText("Bench press");
 
     expect(screen.queryByText(/^Rest /)).toBeNull();
-    await userEvent.click(within(firstWorkingRow()).getByRole("button", { name: "Log" }));
+    await userEvent.click(within(firstWorkingRow()).getByRole("button", { name: "Log working set 1" }));
 
     // 120s is bench press's restMinSeconds; the countdown marks the earliest sensible next set.
     expect(await screen.findByText("Rest 2:00")).toBeInTheDocument();
-    expect(screen.getByText("Bench press", { selector: ".rest-bar__exercise" })).toBeInTheDocument();
+    expect(screen.getByText("Bench press", { selector: ".rest-pill__exercise" })).toBeInTheDocument();
   });
 
   test("the rest timer is dismissable and never blocks logging", async () => {
@@ -116,7 +120,7 @@ describe("the session screen", () => {
     renderScreen(id);
     await screen.findByText("Bench press");
 
-    await userEvent.click(within(firstWorkingRow()).getByRole("button", { name: "Log" }));
+    await userEvent.click(within(firstWorkingRow()).getByRole("button", { name: "Log working set 1" }));
     await screen.findByText("Rest 2:00");
 
     await userEvent.click(screen.getByRole("button", { name: "Dismiss rest timer" }));
@@ -124,7 +128,7 @@ describe("the session screen", () => {
     expect(screen.queryByText("Rest 2:00")).toBeNull();
     expect(
       within(screen.getByTestId(`row-${IDS.benchSessionExerciseId}:Working:1`)).getByRole("button", {
-        name: "Log",
+        name: "Log working set 2",
       }),
     ).toBeEnabled();
   });
@@ -153,9 +157,9 @@ describe("the session screen", () => {
     const row = firstWorkingRow();
     await userEvent.click(within(row).getByRole("button", { name: /currently 80 kg/ }));
     await userEvent.click(within(row).getByRole("button", { name: /Increase weight/ }));
-    await userEvent.click(within(row).getByRole("button", { name: "Log" }));
+    await userEvent.click(within(row).getByRole("button", { name: "Log working set 1" }));
 
-    expect(await within(firstWorkingRow()).findByText(/82.5kg × 8/)).toBeInTheDocument();
+    expect(await within(firstWorkingRow()).findByText(/82.5 kg × 8/)).toBeInTheDocument();
   });
 
   test("warm-up rows offer no RIR control, because a warm-up has no reps in reserve", async () => {
@@ -186,14 +190,14 @@ describe("the session screen", () => {
     expect(screen.getByRole("button", { name: /Incline DB press/ })).toHaveAttribute("aria-expanded", "true");
   });
 
-  test("+ add set appends a pending working row beyond the prescribed count", async () => {
+  test("+ Add set appends a pending working row beyond the prescribed count", async () => {
     const id = await startSession();
     renderScreen(id);
     await screen.findByText("Bench press");
 
     expect(screen.queryByTestId(`row-${IDS.benchSessionExerciseId}:Working:3`)).toBeNull();
 
-    await userEvent.click(screen.getByRole("button", { name: "+ add set" }));
+    await userEvent.click(screen.getByRole("button", { name: "+ Add set" }));
 
     // A fourth set is a normal thing to get; the UI should not be in the way.
     expect(screen.getByTestId(`row-${IDS.benchSessionExerciseId}:Working:3`)).toBeInTheDocument();
@@ -207,8 +211,8 @@ describe("the session screen", () => {
     expect(runtime.mainButton.text).toBe("Finish workout");
     expect(runtime.mainButton.visible).toBe(true);
 
-    await userEvent.click(within(firstWorkingRow()).getByRole("button", { name: "Log" }));
-    await waitFor(() => expect(screen.getByText("1 / 6 working sets")).toBeInTheDocument());
+    await userEvent.click(within(firstWorkingRow()).getByRole("button", { name: "Log working set 1" }));
+    await waitFor(() => expect(screen.getByText(/1 of 6 working sets/)).toBeInTheDocument());
 
     runtime.mainButton.click();
 
@@ -244,10 +248,13 @@ describe("the session screen", () => {
     renderScreen(id);
     await screen.findByText("Bench press");
 
-    await userEvent.click(within(firstWorkingRow()).getByRole("button", { name: "Log" }));
+    await userEvent.click(within(firstWorkingRow()).getByRole("button", { name: "Log working set 1" }));
 
     await waitFor(
-      () => expect(within(firstWorkingRow()).getByRole("button", { name: "Retry" })).toBeInTheDocument(),
+      () =>
+        expect(within(firstWorkingRow()).getByRole("button", { name: "Log working set 1" })).toHaveTextContent(
+          "Retry",
+        ),
       { timeout: 15_000 },
     );
     expect(within(firstWorkingRow()).getByText("Not saved")).toBeInTheDocument();
@@ -261,13 +268,77 @@ describe("the session screen", () => {
   });
 });
 
+describe("the redesigned session screen", () => {
+  test("logging a set gives a light haptic tap", async () => {
+    const id = await startSession();
+    renderScreen(id);
+    await screen.findByText("Bench press");
+
+    await userEvent.click(within(firstWorkingRow()).getByRole("button", { name: "Log working set 1" }));
+
+    expect(runtime.impacts).toBe(1);
+  });
+
+  test("a failed save gives an error haptic and keeps Retry visible", async () => {
+    const id = await startSession();
+    server.use(
+      http.post("/api/sessions/:id/exercises/:exerciseId/sets", () =>
+        HttpResponse.json({ title: "Server error" }, { status: 500 }),
+      ),
+    );
+    renderScreen(id);
+    await screen.findByText("Bench press");
+
+    await userEvent.click(within(firstWorkingRow()).getByRole("button", { name: "Log working set 1" }));
+
+    await waitFor(() => expect(runtime.errorNotifications).toBe(1), { timeout: 15_000 });
+    expect(within(firstWorkingRow()).getByRole("button", { name: "Log working set 1" })).toHaveTextContent("Retry");
+    expect(within(firstWorkingRow()).getByText("Not saved")).toBeInTheDocument();
+  }, 30_000);
+
+  test("the title is the program day's label", async () => {
+    // The fixture session was started from the program's Push day.
+    const id = await startSession();
+    renderScreen(id);
+
+    expect(await screen.findByRole("heading", { name: "Push day" })).toBeInTheDocument();
+  });
+
+  test("an ad-hoc session is titled Workout", async () => {
+    const id = await startSession();
+    server.use(
+      http.get("/api/sessions/:id", () =>
+        HttpResponse.json({ ...currentSession(), programId: null, programRevision: null, programDayId: null }),
+      ),
+    );
+    renderScreen(id);
+    await screen.findByText("Bench press");
+
+    expect(screen.getByRole("heading", { name: "Workout" })).toBeInTheDocument();
+  });
+
+  test("progress bar reports logged of prescribed working sets", async () => {
+    const id = await startSession();
+    renderScreen(id);
+    await screen.findByText("Bench press");
+
+    const bar = screen.getByRole("progressbar");
+    expect(bar).toHaveAttribute("aria-valuenow", "0");
+    expect(bar).toHaveAttribute("aria-valuemax", "6");
+
+    await userEvent.click(within(firstWorkingRow()).getByRole("button", { name: "Log working set 1" }));
+
+    await waitFor(() => expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1"));
+  });
+});
+
 describe("a completed session", () => {
   test("renders read-only: no Log buttons, no steppers, no add set", async () => {
     renderScreen(completedSession.id);
     await screen.findByText("Bench press");
 
-    expect(screen.queryByRole("button", { name: "Log" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "+ add set" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Log / })).toBeNull();
+    expect(screen.queryByRole("button", { name: "+ Add set" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Adjust weight/ })).toBeNull();
     expect(screen.getByText("Completed")).toBeInTheDocument();
   });

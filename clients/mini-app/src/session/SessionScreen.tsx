@@ -6,10 +6,13 @@ import { useCompleteSession, useLogSet } from "../api/mutations";
 import { messageForCode } from "../errors/codes";
 import { useClosingConfirmation } from "../telegram/useClosingConfirmation";
 import { useMainButton } from "../telegram/useMainButton";
+import { useTelegram } from "../telegram/TelegramProvider";
+import { useDayLabel } from "../today/useDayLabel";
+import { Badge } from "../ui/Badge";
 import { ErrorBanner } from "../ui/ErrorBanner";
 import { Spinner } from "../ui/Spinner";
 import { ExerciseCard } from "./ExerciseCard";
-import { RestTimerBar } from "./RestTimerBar";
+import { RestTimerPill } from "./RestTimerPill";
 import { useRestTimer } from "./RestTimerProvider";
 import { usePendingSetIds } from "./PendingSetIdsProvider";
 import {
@@ -38,6 +41,7 @@ export function SessionScreen({ sessionId, onLeave }: { sessionId: string; onLea
   const { nameFor } = useExerciseNames();
   const timer = useRestTimer();
   const pending = usePendingSetIds();
+  const telegram = useTelegram();
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [extraRows, setExtraRows] = useState<Record<string, number>>({});
@@ -47,7 +51,7 @@ export function SessionScreen({ sessionId, onLeave }: { sessionId: string; onLea
 
   // The rest timer is started from the row's own handler below rather than through this hook's
   // onLogged, so there is one place where a tap turns into both a write and a countdown.
-  const logSet = useLogSet(sessionId);
+  const logSet = useLogSet(sessionId, { onFailed: () => telegram.notifyError() });
   const complete = useCompleteSession(sessionId);
 
   const onComplete = useCallback(() => {
@@ -72,7 +76,13 @@ export function SessionScreen({ sessionId, onLeave }: { sessionId: string; onLea
     );
   }
 
-  if (!session.isSuccess || !profile.isSuccess) return <Spinner label="Loading workout" />;
+  if (!session.isSuccess || !profile.isSuccess) {
+    return (
+      <div className="screen">
+        <Spinner label="Loading workout" />
+      </div>
+    );
+  }
 
   const data: Session = session.data;
   const unit: WeightUnit = profile.data.preferredUnit;
@@ -103,7 +113,10 @@ export function SessionScreen({ sessionId, onLeave }: { sessionId: string; onLea
             unit,
           })
       }
-      onLogged={(exercise) => timer.start(exercise.restMinSeconds, nameFor(exercise.exerciseId))}
+      onLogged={(exercise) => {
+        telegram.impact("light");
+        timer.start(exercise.restMinSeconds, nameFor(exercise.exerciseId));
+      }}
     />
   );
 }
@@ -177,18 +190,31 @@ function SessionBody({
     (total, exercise) => total + exercise.workingSetCount,
     0,
   );
+  const title = useDayLabel(data.programId, data.programDayId);
 
   return (
     <div className="screen session">
       <header className="session__header">
         <div className="session__heading">
-          <h1 className="session__title">{readOnly ? "Workout" : "Today's workout"}</h1>
-          <span className="session__elapsed">{elapsed(data.startedAt, data.completedAt)}</span>
+          <h1 className="title session__title">{title}</h1>
+          {readOnly ? <Badge tone="neutral">{data.status}</Badge> : null}
         </div>
-        <p className="session__count">
-          {loggedWorking} / {prescribedWorking} working sets
+        <p className="subhead">
+          {elapsed(data.startedAt, data.completedAt)} · {loggedWorking} of {prescribedWorking} working sets
         </p>
-        {readOnly ? <p className="session__badge">{data.status}</p> : null}
+        <div
+          className="session__progress"
+          role="progressbar"
+          aria-label="Working sets logged"
+          aria-valuemin={0}
+          aria-valuemax={prescribedWorking}
+          aria-valuenow={loggedWorking}
+        >
+          <span
+            className="session__progress-fill"
+            style={{ width: `${prescribedWorking === 0 ? 0 : Math.min(100, (loggedWorking / prescribedWorking) * 100)}%` }}
+          />
+        </div>
       </header>
 
       {completeError === null ? null : (
@@ -219,7 +245,7 @@ function SessionBody({
         ))}
       </ul>
 
-      <RestTimerBar />
+      <RestTimerPill />
     </div>
   );
 }

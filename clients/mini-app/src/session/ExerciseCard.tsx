@@ -1,18 +1,10 @@
 import type { components } from "../api/generated";
+import { Icon } from "../ui/Icon";
 import { SetRow } from "./SetRow";
-import { deriveSetRows, type RowStatus, type SetRow as Row, type WeightUnit } from "./setRows";
+import { deriveSetRows, isExerciseComplete, type RowStatus, type SetRow as Row, type WeightUnit } from "./setRows";
+import { restLabel } from "./restLabel";
 
 type SessionExercise = components["schemas"]["SessionExerciseResponse"];
-
-function restLabel(minSeconds: number, maxSeconds: number): string {
-  const asMinutes = (seconds: number): string => {
-    const minutes = seconds / 60;
-    return Number.isInteger(minutes) ? String(minutes) : minutes.toFixed(1);
-  };
-  return minSeconds === maxSeconds
-    ? `rest ${asMinutes(minSeconds)}m`
-    : `rest ${asMinutes(minSeconds)}-${asMinutes(maxSeconds)}m`;
-}
 
 export interface ExerciseCardProps {
   exercise: SessionExercise;
@@ -52,25 +44,32 @@ export function ExerciseCard({
   const warmups = rows.filter((row) => row.kind === "Warmup");
   const working = rows.filter((row) => row.kind === "Working");
 
-  const target = `${exercise.workingSetCount} × ${exercise.targetRepMin}-${exercise.targetRepMax}`;
+  const target = `${exercise.workingSetCount} × ${exercise.targetRepMin}–${exercise.targetRepMax}`;
   // Displays the prescribed range; the countdown itself runs to the minimum, which marks the
   // earliest reasonable moment for the next set rather than a deadline.
   const rest = restLabel(exercise.restMinSeconds, exercise.restMaxSeconds);
 
   if (!expanded) {
-    const done = rows.filter((row) => statusFor(row) === "logged");
+    const withStatus = rows.map((row) => ({ ...row, status: statusFor(row) }));
+    const done = withStatus.filter((row) => row.status === "logged");
+    const complete = isExerciseComplete(withStatus);
     return (
-      <li className="card card--collapsed">
+      <li className={`card card--collapsed${complete ? " card--complete" : ""}`}>
         <button type="button" className="card__header" onClick={onExpand} aria-expanded={false}>
-          <span className="card__name">{name}</span>
+          <span className="card__heading">
+            <span className="card__name">{name}</span>
+            {complete ? (
+              <span className="card__done">
+                <Icon name="check" size={16} />
+              </span>
+            ) : null}
+          </span>
           <span className="card__target">
             {target} {exercise.suggestedWorkingWeight === null ? "" : `@ ${exercise.suggestedWorkingWeight}`}
           </span>
         </button>
         {done.length === 0 ? null : (
-          <p className="card__summary">
-            {done.map((row) => `${row.weight}×${row.reps}`).join("  ")}
-          </p>
+          <p className="card__summary">{done.map((row) => `${row.weight}×${row.reps}`).join("  ")}</p>
         )}
       </li>
     );
@@ -100,16 +99,18 @@ export function ExerciseCard({
       <button type="button" className="card__header" onClick={onExpand} aria-expanded={true}>
         <span className="card__name">{name}</span>
       </button>
-      <p className="card__target">
-        target {target} · {rest}
-      </p>
-      {section("warm-up", warmups)}
-      {section("working", working)}
-      {readOnly ? null : (
-        <button type="button" className="card__add" onClick={onAddSet}>
-          + add set
-        </button>
-      )}
+      <div className="card__body">
+        <p className="card__target">
+          {target} · {rest}
+        </p>
+        {section("Warm-up", warmups)}
+        {section("Working", working)}
+        {readOnly ? null : (
+          <button type="button" className="card__add" onClick={onAddSet}>
+            + Add set
+          </button>
+        )}
+      </div>
     </li>
   );
 }

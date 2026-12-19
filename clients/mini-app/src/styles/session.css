@@ -1,0 +1,321 @@
+/* ── Session header ───────────────────────────────────────────────────── */
+.session__header {
+  margin-bottom: var(--space-5);
+}
+
+.session__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.session__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.session__progress {
+  height: 4px;
+  margin-top: var(--space-3);
+  border-radius: 2px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.session__progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 300ms var(--ease-out);
+}
+
+.session__exercises,
+.card__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.session__exercises {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* ── Exercise card ────────────────────────────────────────────────────── */
+.card {
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
+  background: var(--surface);
+}
+
+.card__header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.card__name {
+  min-width: 0;
+  font: var(--text-headline);
+  overflow-wrap: anywhere;
+}
+
+.card__done {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.card__target {
+  margin: 2px 0 0;
+  color: var(--text-2);
+  font: var(--text-subhead);
+  font-variant-numeric: tabular-nums;
+}
+
+.card__summary {
+  margin: var(--space-2) 0 0;
+  color: var(--text-2);
+  font: var(--text-subhead);
+  font-variant-numeric: tabular-nums;
+  word-spacing: 0.3em;
+}
+
+/* Opening a card reveals its rows with a short drop-in rather than a jump. */
+.card__body {
+  animation: card-open var(--duration-push) var(--ease-out);
+}
+
+@keyframes card-open {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.card__section {
+  margin: var(--space-4) 0 var(--space-1);
+  color: var(--text-2);
+  font: var(--text-footnote);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.card__add {
+  min-height: var(--tap);
+  margin-top: var(--space-2);
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font: var(--text-headline);
+  cursor: pointer;
+}
+
+:root:not([data-scheme="dark"]) .card__add {
+  color: color-mix(in srgb, var(--accent) 85%, #000000);
+}
+
+/* ── Set rows ─────────────────────────────────────────────────────────── */
+.set-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-1) 0;
+}
+
+.set-row + .set-row {
+  border-top: 0.5px solid var(--separator);
+}
+
+/* The numbers wrap rather than push the check off the row: a 1000 lb × 10 set or an open stepper
+   must never hide the control that logs it. */
+.set-row__values {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.set-row .check-button {
+  flex: none;
+}
+
+.set-row__number,
+.set-row__rir-button {
+  min-height: var(--tap);
+  border: 0;
+  border-radius: var(--radius-control);
+  padding: 0 var(--space-2);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.set-row__number {
+  font: var(--text-big-number);
+  font-variant-numeric: tabular-nums;
+}
+
+.set-row__unit {
+  margin-left: 3px;
+  color: var(--text-2);
+  font: var(--text-subhead);
+}
+
+.set-row__times {
+  color: var(--text-2);
+  font: var(--text-headline);
+}
+
+.set-row__rir-button {
+  color: var(--text-2);
+  font: var(--text-subhead);
+}
+
+.set-row__figure {
+  font: var(--text-big-number);
+  font-variant-numeric: tabular-nums;
+}
+
+.set-row__figure--muted {
+  color: var(--text-2);
+}
+
+.set-row__rir {
+  color: var(--text-2);
+  font: var(--text-subhead);
+}
+
+.set-row__optional {
+  color: var(--text-2);
+  font: var(--text-footnote);
+}
+
+.set-row--saving .set-row__figure {
+  opacity: 0.7;
+}
+
+.set-row--failed .set-row__number {
+  box-shadow: inset 0 0 0 1.5px var(--danger);
+}
+
+.set-row__unsynced {
+  flex-basis: 100%;
+  color: var(--danger);
+  font: var(--text-footnote);
+}
+
+/* ── Rest pill ────────────────────────────────────────────────────────── */
+.rest-pill {
+  position: fixed;
+  bottom: calc(var(--space-4) + var(--safe-bottom));
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-4));
+  border-radius: var(--radius-pill);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  transform: translateX(-50%);
+  animation: pill-in var(--duration-push) var(--ease-out);
+}
+
+.rest-pill--done {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.rest-pill--done .progress-ring__track {
+  stroke: color-mix(in srgb, var(--on-accent) 30%, transparent);
+}
+
+.rest-pill--done .progress-ring__arc {
+  stroke: var(--on-accent);
+}
+
+.rest-pill__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rest-pill__label {
+  font: var(--text-headline);
+  font-variant-numeric: tabular-nums;
+}
+
+.rest-pill__exercise {
+  max-width: 50vw;
+  overflow: hidden;
+  color: var(--text-2);
+  font: var(--text-footnote);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rest-pill--done .rest-pill__exercise {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.rest-pill__dismiss {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.rest-pill--done .rest-pill__dismiss {
+  background: color-mix(in srgb, var(--on-accent) 18%, transparent);
+  color: inherit;
+}
+
+@keyframes pill-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+}
