@@ -87,11 +87,18 @@ export function useSessionSummaries(page: number): UseQueryResult<SessionSummary
 // A week holds at most a handful of workouts; 50 leaves room for a busy one without paging.
 const WEEK_PAGE_SIZE = 50;
 
-/** This week's sessions (local Monday to Monday), for the weekly ring and "Done for today". */
+const MS_PER_DAY = 86_400_000;
+
+/**
+ * This week's sessions (local Monday to Monday), for the weekly ring and "Done for today". The
+ * API filters on startedAt, so the request reaches back a day further: a workout begun late on
+ * Sunday and finished after midnight is "done today" on Monday. weekProgress applies the exact
+ * week itself, so the extra day never counts towards the ring.
+ */
 export function useWeekSessions(now: Date): UseQueryResult<SessionSummary[]> {
   const api = useApi();
   const { start, end } = weekWindow(now);
-  const from = start.toISOString();
+  const from = new Date(start.getTime() - MS_PER_DAY).toISOString();
   const to = end.toISOString();
   return useQuery({
     queryKey: qk.weekSessions(from),

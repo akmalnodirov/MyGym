@@ -92,6 +92,57 @@ test("an older client without the colour methods is skipped, not crashed", () =>
   expect(() => runtime.onThemeChanged(() => {})()).not.toThrow();
 });
 
+// The real SDK always defines the colour setters and checks the client version inside them: on a
+// 6.1–6.8 client setHeaderColor throws WebAppHeaderColorKeyInvalid for a hex colour. Stubs with
+// the methods missing never looked like that.
+function versionCheck(clientVersion: string): (version: string) => boolean {
+  const parts = (v: string) => v.split(".").map(Number);
+  return (version) => {
+    const [major = 0, minor = 0] = parts(clientVersion);
+    const [wantMajor = 0, wantMinor = 0] = parts(version);
+    return major > wantMajor || (major === wantMajor && minor >= wantMinor);
+  };
+}
+
+test("a 6.2 client gets only the colours it supports, without an exception", () => {
+  const setHeaderColor = vi.fn(() => {
+    throw new Error("WebAppHeaderColorKeyInvalid");
+  });
+  const setBackgroundColor = vi.fn();
+  const setBottomBarColor = vi.fn();
+  installTelegramScript("query_id=AAtest&hash=abc", {
+    isVersionAtLeast: versionCheck("6.2"),
+    setHeaderColor,
+    setBackgroundColor,
+    setBottomBarColor,
+  });
+  const runtime = createRealRuntime();
+
+  expect(() => runtime.setChromeColors("#F2F2F7")).not.toThrow();
+  expect(setHeaderColor).not.toHaveBeenCalled();
+  expect(setBottomBarColor).not.toHaveBeenCalled();
+  expect(setBackgroundColor).toHaveBeenCalledWith("#F2F2F7");
+});
+
+test("a colour setter that throws anyway leaves the others applied and the app running", () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const setBackgroundColor = vi.fn();
+  installTelegramScript("query_id=AAtest&hash=abc", {
+    isVersionAtLeast: versionCheck("8.0"),
+    setHeaderColor: () => {
+      throw new Error("WebAppHeaderColorKeyInvalid");
+    },
+    setBackgroundColor,
+    setBottomBarColor: vi.fn(),
+  });
+  const runtime = createRealRuntime();
+
+  expect(() => runtime.setChromeColors("#000000")).not.toThrow();
+  expect(setBackgroundColor).toHaveBeenCalledWith("#000000");
+  expect(warn).toHaveBeenCalled();
+  warn.mockRestore();
+});
+
 test("haptics map to the SDK's HapticFeedback", () => {
   const impactOccurred = vi.fn();
   const selectionChanged = vi.fn();

@@ -75,8 +75,10 @@ interface TelegramWebApp {
   initData: string;
   initDataUnsafe?: { user?: { language_code?: string } };
   colorScheme: string;
-  // Theme events and colour setters arrived in later Bot API versions (6.1–7.10); older clients
-  // lack them, so they are optional and every call site checks before calling.
+  // Theme events and colour setters arrived in later Bot API versions (6.1–7.10). The real SDK
+  // defines the setters on every client and throws inside them when the client is too old, so
+  // calls are gated on isVersionAtLeast as well as on the member existing.
+  isVersionAtLeast?(version: string): boolean;
   onEvent?(event: "themeChanged", handler: () => void): void;
   offEvent?(event: "themeChanged", handler: () => void): void;
   setHeaderColor?(color: string): void;
@@ -120,6 +122,25 @@ function adaptButton(button: TelegramWebAppButton): TelegramButton {
   };
 }
 
+// The Bot API versions from which each colour setter accepts a hex colour.
+const HEADER_HEX_COLOR_VERSION = "6.9";
+const BACKGROUND_COLOR_VERSION = "6.1";
+const BOTTOM_BAR_COLOR_VERSION = "7.10";
+
+/**
+ * Tints one piece of Telegram's chrome. A client too old for it is skipped; a client that rejects
+ * the colour anyway is logged and skipped too, because chrome colour is cosmetic and must never
+ * take the app down (it runs above the error boundary).
+ */
+function applyColor(webApp: TelegramWebApp, minVersion: string, apply: () => void): void {
+  if (webApp.isVersionAtLeast !== undefined && !webApp.isVersionAtLeast(minVersion)) return;
+  try {
+    apply();
+  } catch (error) {
+    console.warn(`Telegram rejected a chrome colour (needs Bot API ${minVersion}).`, error);
+  }
+}
+
 export function createRealRuntime(): TelegramRuntime {
   const webApp = getTelegramWebApp();
   if (webApp === null) {
@@ -152,9 +173,9 @@ export function createRealRuntime(): TelegramRuntime {
       return () => webApp.offEvent?.("themeChanged", handler);
     },
     setChromeColors: (background) => {
-      webApp.setHeaderColor?.(background);
-      webApp.setBackgroundColor?.(background);
-      webApp.setBottomBarColor?.(background);
+      applyColor(webApp, HEADER_HEX_COLOR_VERSION, () => webApp.setHeaderColor?.(background));
+      applyColor(webApp, BACKGROUND_COLOR_VERSION, () => webApp.setBackgroundColor?.(background));
+      applyColor(webApp, BOTTOM_BAR_COLOR_VERSION, () => webApp.setBottomBarColor?.(background));
     },
     setMainButtonColors: ({ background, text }) =>
       webApp.MainButton.setParams?.({ color: background, text_color: text }),

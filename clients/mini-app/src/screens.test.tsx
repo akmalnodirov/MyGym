@@ -164,6 +164,32 @@ describe("the Today screen", () => {
     expect(screen.queryByRole("button", { name: "View workout" })).toBeNull();
   });
 
+  test("a workout begun late on Sunday and finished after midnight is Done for today on Monday", async () => {
+    pinNow(MONDAY);
+    const lateSunday = {
+      id: "a7d0c1f2-0000-4000-8000-000000000002",
+      status: "Completed",
+      startedAt: new Date(2026, 10, 22, 23, 30).toISOString(),
+      completedAt: new Date(2026, 10, 23, 0, 40).toISOString(),
+      workingSetCount: 12,
+    };
+    // Filters on startedAt like the real API, so a window that starts at Monday 00:00 misses it.
+    server.use(
+      http.get("/api/sessions", ({ request }) => {
+        const url = new URL(request.url);
+        const from = url.searchParams.get("from");
+        const started = Date.parse(lateSunday.startedAt);
+        return HttpResponse.json(from !== null && started < Date.parse(from) ? [] : [lateSunday]);
+      }),
+    );
+
+    mount(<TodayScreen onOpenDay={noop} onResume={noop} />);
+
+    expect(await screen.findByRole("heading", { name: "Done for today" })).toBeInTheDocument();
+    // It still counts in the week it started, not this one.
+    expect(screen.getByText("0 of 1 workouts")).toBeInTheDocument();
+  });
+
   test("a program without weekdays shows no hero and lists YOUR WORKOUTS", async () => {
     server.use(
       http.get("/api/programs/:id", () =>

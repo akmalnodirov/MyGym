@@ -234,7 +234,9 @@ export function useCompleteSession(sessionId: string): UseMutationResult<void, A
     onSuccess: async () => {
       queryClient.setQueryData(qk.currentSession(), null);
       await queryClient.invalidateQueries({ queryKey: qk.session(sessionId) });
-      await queryClient.invalidateQueries({ queryKey: ["sessions"] });
+      // "all", not the default "active": Today is off screen during a workout, and its cached week
+      // would otherwise show "View workout" for a round trip after Finish instead of "Done for today".
+      await queryClient.invalidateQueries({ queryKey: ["sessions"], refetchType: "all" });
     },
   });
 }

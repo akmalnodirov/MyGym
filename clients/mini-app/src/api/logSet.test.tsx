@@ -3,17 +3,17 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { server } from "../../test/msw/server";
-import { IDS } from "../../test/msw/fixtures";
+import { IDS, logSet } from "../../test/msw/fixtures";
 import { TelegramProvider } from "../telegram/TelegramProvider";
 import { createFakeRuntime } from "../telegram/fake-runtime";
 import { AuthProvider } from "../auth/AuthProvider";
 import { clearTokens } from "../auth/tokenStore";
 import { PendingSetIdsProvider, usePendingSetIds } from "../session/PendingSetIdsProvider";
 import { createQueryClient } from "./queryClient";
-import { useSession } from "./queries";
-import { useLogSet } from "./mutations";
+import { useSession, useWeekSessions } from "./queries";
+import { useCompleteSession, useLogSet } from "./mutations";
 import { qk } from "./queryKeys";
 import type { components } from "./generated";
 
@@ -371,5 +371,61 @@ describe("optimistic set logging", () => {
     const cached = queryClient.getQueryData<Session>(qk.session(sessionId));
     const sets = cached?.exercises.find((e) => e.id === IDS.benchSessionExerciseId)?.sets ?? [];
     expect(sets).toHaveLength(1);
+  });
+});
+
+describe("finishing a workout", () => {
+  function WeekProbe() {
+    const week = useWeekSessions(new Date());
+    return <p>{week.isSuccess ? "week loaded" : "loading week"}</p>;
+  }
+
+  // Today, then the workout: the week query stays cached but has no screen observing it.
+  function Flow({ sessionId }: { sessionId: string }) {
+    const [onToday, setOnToday] = useState(true);
+    const complete = useCompleteSession(sessionId);
+    if (onToday) {
+      return (
+        <>
+          <WeekProbe />
+          <button type="button" onClick={() => setOnToday(false)}>
+            Start
+          </button>
+        </>
+      );
+    }
+    return (
+      <button type="button" onClick={() => complete.mutate()}>
+        {complete.isSuccess ? "Finished" : "Finish"}
+      </button>
+    );
+  }
+
+  test("refreshes this week's sessions even though Today is not on screen", async () => {
+    const sessionId = await openSession();
+    // The API refuses to finish a workout with no working set.
+    logSet(IDS.benchSessionExerciseId, {
+      clientSetId: "00000000-0000-4000-8000-00000000f001",
+      kind: "Working",
+      weight: 80,
+      reps: 8,
+      rir: null,
+    });
+    let weekFetches = 0;
+    server.use(
+      http.get("/api/sessions", () => {
+        weekFetches += 1;
+        return HttpResponse.json([]);
+      }),
+    );
+
+    render(harness(<Flow sessionId={sessionId} />));
+    await screen.findByText("week loaded");
+    await userEvent.click(screen.getByRole("button", { name: "Start" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Finish" }));
+    await screen.findByRole("button", { name: "Finished" });
+
+    // Refetched before Today returns, so it never shows the stale "View workout" hero.
+    expect(weekFetches).toBe(2);
   });
 });
