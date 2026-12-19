@@ -234,9 +234,12 @@ export function useCompleteSession(sessionId: string): UseMutationResult<void, A
     onSuccess: async () => {
       queryClient.setQueryData(qk.currentSession(), null);
       await queryClient.invalidateQueries({ queryKey: qk.session(sessionId) });
-      // "all", not the default "active": Today is off screen during a workout, and its cached week
-      // would otherwise show "View workout" for a round trip after Finish instead of "Done for today".
-      await queryClient.invalidateQueries({ queryKey: ["sessions"], refetchType: "all" });
+      // Today is off screen during a workout, so its cached week is refetched even though inactive
+      // ("all"); otherwise it shows "View workout" for a round trip after Finish instead of "Done
+      // for today". Only the week is awaited: History pages just go stale and refetch when shown,
+      // so a weak connection does not hold the athlete on a finished workout with no button.
+      await queryClient.invalidateQueries({ queryKey: ["sessions", "week"], refetchType: "all" });
+      void queryClient.invalidateQueries({ queryKey: ["sessions"] });
     },
   });
 }

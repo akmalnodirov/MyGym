@@ -126,6 +126,7 @@ function adaptButton(button: TelegramWebAppButton): TelegramButton {
 const HEADER_HEX_COLOR_VERSION = "6.9";
 const BACKGROUND_COLOR_VERSION = "6.1";
 const BOTTOM_BAR_COLOR_VERSION = "7.10";
+const MAIN_BUTTON_COLOR_VERSION = "6.0";
 
 /**
  * Tints one piece of Telegram's chrome. A client too old for it is skipped; a client that rejects
@@ -178,7 +179,9 @@ export function createRealRuntime(): TelegramRuntime {
       applyColor(webApp, BOTTOM_BAR_COLOR_VERSION, () => webApp.setBottomBarColor?.(background));
     },
     setMainButtonColors: ({ background, text }) =>
-      webApp.MainButton.setParams?.({ color: background, text_color: text }),
+      applyColor(webApp, MAIN_BUTTON_COLOR_VERSION, () =>
+        webApp.MainButton.setParams?.({ color: background, text_color: text }),
+      ),
     backButton: adaptButton(webApp.BackButton),
     mainButton: adaptButton(webApp.MainButton),
     isFake: false,
