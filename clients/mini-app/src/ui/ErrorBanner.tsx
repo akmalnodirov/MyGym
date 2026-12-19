@@ -11,7 +11,7 @@ export function ErrorBanner({
     <div className="banner banner--error" role="alert">
       <p className="banner__message">{message}</p>
       {onRetry === undefined ? null : (
-        <button type="button" className="button button--secondary" onClick={onRetry}>
+        <button type="button" className="button button--tinted" onClick={onRetry}>
           {retryLabel}
         </button>
       )}

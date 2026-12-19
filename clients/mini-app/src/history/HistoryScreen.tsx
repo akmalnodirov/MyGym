@@ -3,7 +3,7 @@ import type { components } from "../api/generated";
 import { useSessionSummaries } from "../api/queries";
 import { EmptyState } from "../ui/EmptyState";
 import { ErrorBanner } from "../ui/ErrorBanner";
-import { Spinner } from "../ui/Spinner";
+import { Skeleton } from "../ui/Skeleton";
 
 type SessionSummary = components["schemas"]["SessionSummaryResponse"];
 
@@ -42,7 +42,14 @@ export function HistoryScreen({ onOpenSession }: { onOpenSession: (sessionId: st
     return <ErrorBanner message="Could not load your history." onRetry={() => void query.refetch()} />;
   }
 
-  if (!query.isSuccess && sessions.length === 0) return <Spinner label="Loading history" />;
+  if (!query.isSuccess && sessions.length === 0) return (
+      <>
+        <p className="visually-hidden" role="status">
+          Loading history…
+        </p>
+        <Skeleton rows={5} />
+      </>
+    );
 
   const lastPage = pages[page] ?? [];
   const mightHaveMore = lastPage.length === PAGE_SIZE;

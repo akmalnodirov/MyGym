@@ -2,6 +2,7 @@ import { useProgram, useProgramSummaries, useCurrentSession } from "../api/queri
 import { ErrorBanner } from "../ui/ErrorBanner";
 import { EmptyState } from "../ui/EmptyState";
 import { Spinner } from "../ui/Spinner";
+import { Skeleton } from "../ui/Skeleton";
 import { pickTodaysDay } from "./todaysDay";
 
 export interface TodayScreenProps {
@@ -22,7 +23,14 @@ export function TodayScreen({ onOpenDay, onResume, onOpenHistory, onOpenProfile 
     return <ErrorBanner message="Could not load your programs." onRetry={() => void summaries.refetch()} />;
   }
 
-  if (!summaries.isSuccess || !current.isSuccess) return <Spinner label="Loading" />;
+  if (!summaries.isSuccess || !current.isSuccess) return (
+      <>
+        <p className="visually-hidden" role="status">
+          Loading…
+        </p>
+        <Skeleton rows={4} />
+      </>
+    );
 
   const openSession = current.data;
 

@@ -1,5 +1,6 @@
 @import "./styles/tokens.css";
 @import "./styles/base.css";
+@import "./styles/components.css";
 
 /*
  * Screen styles not yet moved to the design system. They keep working on the new tokens through
@@ -11,33 +12,6 @@
   --ok: var(--accent);
   --radius: var(--radius-card);
   --gap: 12px;
-}
-
-/* ── Buttons ──────────────────────────────────────────────────────────── */
-.button {
-  border: 0;
-  border-radius: 8px;
-  padding: 10px 14px;
-  font-size: 16px;
-  font-weight: 600;
-  /* 44px is the smallest reliably tappable target with sweaty hands. */
-  min-height: 44px;
-  cursor: pointer;
-}
-
-.button--primary {
-  background: var(--accent);
-  color: var(--accent-text);
-}
-
-.button--secondary {
-  background: var(--surface);
-  color: var(--text);
-}
-
-.button:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 /* ── Session header ───────────────────────────────────────────────────── */
@@ -220,38 +194,6 @@
   font-size: 13px;
 }
 
-/* ── Stepper ──────────────────────────────────────────────────────────── */
-.stepper {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  border-radius: 8px;
-  background: var(--bg);
-}
-
-.stepper__button {
-  border: 0;
-  border-radius: 8px;
-  width: 44px;
-  height: 44px;
-  background: var(--surface);
-  color: inherit;
-  font-size: 20px;
-  cursor: pointer;
-}
-
-.stepper__value {
-  min-width: 68px;
-  padding: 0 4px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.stepper__suffix {
-  color: var(--hint);
-  font-size: 14px;
-}
-
 /* ── Rest timer ───────────────────────────────────────────────────────── */
 .rest-bar {
   position: fixed;
@@ -308,45 +250,6 @@
   cursor: pointer;
 }
 
-/* ── Banners, spinners, empty states ──────────────────────────────────── */
-.banner {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  border-radius: var(--radius);
-  padding: var(--gap);
-  margin-bottom: var(--gap);
-}
-
-.banner--error {
-  background: color-mix(in srgb, var(--danger) 12%, var(--bg));
-}
-
-.banner__message {
-  margin: 0;
-}
-
-.spinner {
-  padding: 32px var(--gap);
-  color: var(--hint);
-  text-align: center;
-}
-
-.empty {
-  padding: 32px var(--gap);
-  text-align: center;
-}
-
-.empty__title {
-  margin: 0 0 8px;
-  font-size: 18px;
-}
-
-.empty__body {
-  color: var(--hint);
-}
-
 /* ── Lists shared by Today, preview, history ──────────────────────────── */
 .list {
   list-style: none;
@@ -388,16 +291,6 @@
   font-size: 14px;
 }
 
-.badge {
-  display: inline-block;
-  margin-left: 8px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-text);
-  font-size: 12px;
-  font-weight: 600;
-}
 
 /* ── Forms (profile) ──────────────────────────────────────────────────── */
 .field {

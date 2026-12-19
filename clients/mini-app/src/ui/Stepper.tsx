@@ -1,3 +1,5 @@
+import { useTelegram } from "../telegram/TelegramProvider";
+
 interface StepperProps {
   value: number;
   step: number;
@@ -14,9 +16,10 @@ interface StepperProps {
  * Steps by the increment the caller gives it -- the athlete's plate increment for a weight, 1 for
  * reps -- because a generic 1 would make adjusting a barbell weight six taps instead of one.
  * Values are rounded to the step grid so repeated floating-point addition cannot drift 82.5 into
- * 82.50000000000001.
+ * 82.50000000000001. Each step gives Telegram's selection haptic, like an iOS picker.
  */
 export function Stepper({ value, step, min, max, label, suffix, onChange }: StepperProps) {
+  const telegram = useTelegram();
   const places = (String(step).split(".")[1] ?? "").length;
   const clamp = (next: number): number =>
     Number(Math.min(max, Math.max(min, next)).toFixed(places));
@@ -28,7 +31,10 @@ export function Stepper({ value, step, min, max, label, suffix, onChange }: Step
         className="stepper__button"
         aria-label={`Decrease ${label}`}
         disabled={value <= min}
-        onClick={() => onChange(clamp(value - step))}
+        onClick={() => {
+          telegram.selectionChanged();
+          onChange(clamp(value - step));
+        }}
       >
         −
       </button>
@@ -41,7 +47,10 @@ export function Stepper({ value, step, min, max, label, suffix, onChange }: Step
         className="stepper__button"
         aria-label={`Increase ${label}`}
         disabled={value >= max}
-        onClick={() => onChange(clamp(value + step))}
+        onClick={() => {
+          telegram.selectionChanged();
+          onChange(clamp(value + step));
+        }}
       >
         +
       </button>
