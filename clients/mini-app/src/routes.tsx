@@ -89,8 +89,6 @@ function TodayRoute() {
     <TodayScreen
       onOpenDay={(programId, dayId) => void navigate(`/programs/${programId}/days/${dayId}`)}
       onResume={(sessionId) => void navigate(`/sessions/${sessionId}`)}
-      onOpenHistory={() => void navigate("/history")}
-      onOpenProfile={() => void navigate("/profile")}
     />
   );
 }

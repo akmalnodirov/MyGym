@@ -23,8 +23,8 @@ describe("routing", () => {
   test("the root route renders Today", async () => {
     launch();
 
-    expect(await screen.findByText("MyGym")).toBeInTheDocument();
-    expect(await screen.findByText("Push day")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Today" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Push day/ })).toBeInTheDocument();
   });
 
   test("each route renders its screen", async () => {
@@ -42,12 +42,12 @@ describe("routing", () => {
     // Telegram can open a Mini App on a start-parameter path the client does not serve.
     launch("/some/path/we/never/defined");
 
-    expect(await screen.findByText("MyGym")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Today" })).toBeInTheDocument();
   });
 
   test("expand() is called once at launch", async () => {
     launch();
-    await screen.findByText("MyGym");
+    await screen.findByRole("heading", { name: "Today" });
 
     expect(runtime.expandCount).toBe(1);
   });
@@ -55,7 +55,7 @@ describe("routing", () => {
   test("the document is marked with the colour scheme and Telegram's chrome is tinted", async () => {
     runtime.setColorScheme("dark");
     launch();
-    await screen.findByText("MyGym");
+    await screen.findByRole("heading", { name: "Today" });
 
     expect(document.documentElement.dataset.scheme).toBe("dark");
     expect(runtime.chromeColor).toBe("#000000");
@@ -65,14 +65,14 @@ describe("routing", () => {
 describe("the Telegram back button", () => {
   test("is hidden at the root", async () => {
     launch();
-    await screen.findByText("MyGym");
+    await screen.findByRole("heading", { name: "Today" });
 
     expect(runtime.backButton.visible).toBe(false);
   });
 
   test("is shown after navigating to a pushed screen, and navigates back", async () => {
     launch();
-    await userEvent.click(await screen.findByText("Push day"));
+    await userEvent.click(await screen.findByRole("button", { name: /Push day/ }));
     await screen.findByText("Bench press");
 
     expect(runtime.backButton.visible).toBe(true);
@@ -81,7 +81,7 @@ describe("the Telegram back button", () => {
 
     // The preview also shows "Push day", so wait for it to leave before looking for Today's row.
     await waitFor(() => expect(screen.queryByText("Bench press")).toBeNull());
-    expect(await screen.findByText("Push day")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Push day/ })).toBeInTheDocument();
     await waitFor(() => expect(runtime.backButton.visible).toBe(false));
   });
 });
@@ -161,10 +161,10 @@ describe("the critical path", () => {
     launch();
 
     // Today, with Monday's day listed.
-    await screen.findByText("Push day");
+    await screen.findByRole("button", { name: /Push day/ });
 
     // The preview — the screen that replaces the text file.
-    await userEvent.click(screen.getByText("Push day"));
+    await userEvent.click(screen.getByRole("button", { name: /Push day/ }));
     await screen.findByText("Bench press");
     expect(screen.getByText(/20kg×10\s+40kg×5\s+62\.5kg×3\?/)).toBeInTheDocument();
 
@@ -187,7 +187,7 @@ describe("the critical path", () => {
     runtime.mainButton.click();
 
     // Back on Today, with no workout open any more.
-    await waitFor(() => expect(screen.getByText("MyGym")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Today" })).toBeInTheDocument());
     await waitFor(() => expect(screen.queryByText("Resume workout")).toBeNull());
   }, 30_000);
 

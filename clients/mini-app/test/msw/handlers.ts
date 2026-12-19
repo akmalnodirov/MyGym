@@ -126,7 +126,17 @@ export const handlers: HttpHandler[] = [
     });
   }),
 
-  http.get("/api/sessions", () => HttpResponse.json(fx.sessionSummaries)),
+  // Filters on startedAt like the real endpoint: from inclusive, to inclusive.
+  http.get("/api/sessions", ({ request }) => {
+    const url = new URL(request.url);
+    const from = url.searchParams.get("from");
+    const to = url.searchParams.get("to");
+    const matching = fx.sessionSummaries.filter((summary) => {
+      const startedAt = Date.parse(summary.startedAt);
+      return (from === null || startedAt >= Date.parse(from)) && (to === null || startedAt <= Date.parse(to));
+    });
+    return HttpResponse.json(matching);
+  }),
 
   http.get("/api/sessions/:id", ({ params }) => {
     const session = fx.currentSession();

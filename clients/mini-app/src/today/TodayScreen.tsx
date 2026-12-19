@@ -1,61 +1,79 @@
-import { useProgram, useProgramSummaries, useCurrentSession } from "../api/queries";
-import { ErrorBanner } from "../ui/ErrorBanner";
+import { useCurrentSession, useProgram, useProgramSummaries, useWeekSessions } from "../api/queries";
 import { EmptyState } from "../ui/EmptyState";
-import { Spinner } from "../ui/Spinner";
+import { ErrorBanner } from "../ui/ErrorBanner";
 import { Skeleton } from "../ui/Skeleton";
-import { pickTodaysDay } from "./todaysDay";
+import { chooseHero } from "./chooseHero";
+import { TodayHero } from "./TodayHero";
+import { WeekGroup } from "./WeekGroup";
+import { weekProgress } from "./weekProgress";
 
 export interface TodayScreenProps {
   onOpenDay: (programId: string, dayId: string) => void;
   onResume: (sessionId: string) => void;
-  onOpenHistory: () => void;
-  onOpenProfile: () => void;
 }
 
-export function TodayScreen({ onOpenDay, onResume, onOpenHistory, onOpenProfile }: TodayScreenProps) {
+function Loading() {
+  return (
+    <>
+      <p className="visually-hidden" role="status">
+        Loading…
+      </p>
+      <Skeleton rows={4} />
+    </>
+  );
+}
+
+export function TodayScreen({ onOpenDay, onResume }: TodayScreenProps) {
+  const now = new Date();
   const summaries = useProgramSummaries();
   const current = useCurrentSession();
+  const week = useWeekSessions(now);
 
   const active = summaries.data?.find((program) => program.status === "Active" && program.isOwnedByMe);
   const program = useProgram(active?.id ?? "", { enabled: active !== undefined });
 
+  const header = (
+    <header>
+      <h1 className="large-title">Today</h1>
+      <p className="subhead">{now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</p>
+    </header>
+  );
+
   if (summaries.isError) {
-    return <ErrorBanner message="Could not load your programs." onRetry={() => void summaries.refetch()} />;
+    return (
+      <div className="screen">
+        {header}
+        <ErrorBanner message="Could not load your programs." onRetry={() => void summaries.refetch()} />
+      </div>
+    );
   }
 
-  if (!summaries.isSuccess || !current.isSuccess) return (
-      <>
-        <p className="visually-hidden" role="status">
-          Loading…
-        </p>
-        <Skeleton rows={4} />
-      </>
+  // The week's sessions decide "Done for today", so the hero waits for them rather than flashing
+  // an invitation to repeat a finished workout. If they fail, the screen goes on without them.
+  const programPending = active !== undefined && program.isPending;
+  if (!summaries.isSuccess || !current.isSuccess || week.isPending || programPending) {
+    return (
+      <div className="screen">
+        {header}
+        <Loading />
+      </div>
     );
+  }
 
-  const openSession = current.data;
+  const programData = program.data ?? null;
+  const hero = chooseHero({
+    current: current.data,
+    program: active === undefined ? null : programData,
+    weekSessions: week.data ?? [],
+    now,
+  });
+  const days = programData?.days ?? [];
+  const todaysDayId = hero.kind === "today" ? hero.day.id : null;
 
   return (
     <div className="screen">
-      <header className="session__header">
-        <h1 className="session__title">MyGym</h1>
-      </header>
-
-      {openSession === null ? null : (
-        <ul className="list">
-          <li className="list__item">
-            <button type="button" className="list__button" onClick={() => onResume(openSession.id)}>
-              <span>
-                <span className="list__primary">Resume workout</span>
-                <span className="badge">in progress</span>
-                <span className="list__secondary">
-                  {openSession.workingSetCount} working set{openSession.workingSetCount === 1 ? "" : "s"} so far
-                </span>
-              </span>
-              <span aria-hidden="true">›</span>
-            </button>
-          </li>
-        </ul>
-      )}
+      {header}
+      <TodayHero hero={hero} programId={programData?.id ?? null} onOpenDay={onOpenDay} onResume={onResume} />
 
       {active === undefined ? (
         <EmptyState title="No active program">
@@ -64,73 +82,21 @@ export function TodayScreen({ onOpenDay, onResume, onOpenHistory, onOpenProfile 
             are set up through the API for now.
           </p>
         </EmptyState>
-      ) : !program.isSuccess ? (
-        <Spinner label="Loading program" />
+      ) : programData === null ? (
+        <ErrorBanner message="Could not load your program." onRetry={() => void program.refetch()} />
+      ) : days.length === 0 ? (
+        <EmptyState title={programData.name}>
+          <p>This program has no training days yet.</p>
+        </EmptyState>
       ) : (
-        <DayList program={program.data} onOpenDay={onOpenDay} />
+        <WeekGroup
+          title={days.some((day) => day.dayOfWeek !== null) ? "This week" : "Your workouts"}
+          days={days}
+          todaysDayId={todaysDayId}
+          progress={weekProgress(week.data ?? [], days, now)}
+          onOpenDay={(dayId) => onOpenDay(programData.id, dayId)}
+        />
       )}
-
-      <nav className="list" aria-label="More">
-        <div className="list__item">
-          <button type="button" className="list__button" onClick={onOpenHistory}>
-            <span className="list__primary">History</span>
-            <span aria-hidden="true">›</span>
-          </button>
-        </div>
-        <div className="list__item">
-          <button type="button" className="list__button" onClick={onOpenProfile}>
-            <span className="list__primary">Profile</span>
-            <span aria-hidden="true">›</span>
-          </button>
-        </div>
-      </nav>
     </div>
-  );
-}
-
-function DayList({
-  program,
-  onOpenDay,
-}: {
-  program: NonNullable<ReturnType<typeof useProgram>["data"]>;
-  onOpenDay: (programId: string, dayId: string) => void;
-}) {
-  const { today, rest } = pickTodaysDay(program.days, new Date().getDay());
-
-  const dayButton = (
-    day: (typeof program.days)[number],
-    isToday: boolean,
-  ) => (
-    <li className="list__item" key={day.id}>
-      <button type="button" className="list__button" onClick={() => onOpenDay(program.id, day.id)}>
-        <span>
-          <span className="list__primary">{day.label}</span>
-          {isToday ? <span className="badge">Today</span> : null}
-          <span className="list__secondary">
-            {day.prescriptions.length} exercise{day.prescriptions.length === 1 ? "" : "s"}
-            {day.dayOfWeek === null ? "" : ` · ${day.dayOfWeek}`}
-          </span>
-        </span>
-        <span aria-hidden="true">›</span>
-      </button>
-    </li>
-  );
-
-  if (program.days.length === 0) {
-    return (
-      <EmptyState title={program.name}>
-        <p>This program has no training days yet.</p>
-      </EmptyState>
-    );
-  }
-
-  return (
-    <>
-      <h2 className="card__section">{program.name}</h2>
-      <ul className="list">
-        {today === null ? null : dayButton(today, true)}
-        {rest.map((day) => dayButton(day, false))}
-      </ul>
-    </>
   );
 }

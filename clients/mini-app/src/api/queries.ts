@@ -3,6 +3,7 @@ import type { components } from "./generated";
 import { useApi } from "../auth/AuthProvider";
 import { useTelegram } from "../telegram/TelegramProvider";
 import { qk } from "./queryKeys";
+import { weekWindow } from "../today/weekWindow";
 
 type Profile = components["schemas"]["ProfileResponse"];
 type ExerciseSummary = components["schemas"]["ExerciseSummary"];
@@ -80,6 +81,24 @@ export function useSessionSummaries(page: number): UseQueryResult<SessionSummary
   return useQuery({
     queryKey: qk.sessions(page),
     queryFn: () => api.request<SessionSummary[]>(`/sessions?page=${page}&pageSize=20`),
+  });
+}
+
+// A week holds at most a handful of workouts; 50 leaves room for a busy one without paging.
+const WEEK_PAGE_SIZE = 50;
+
+/** This week's sessions (local Monday to Monday), for the weekly ring and "Done for today". */
+export function useWeekSessions(now: Date): UseQueryResult<SessionSummary[]> {
+  const api = useApi();
+  const { start, end } = weekWindow(now);
+  const from = start.toISOString();
+  const to = end.toISOString();
+  return useQuery({
+    queryKey: qk.weekSessions(from),
+    queryFn: () =>
+      api.request<SessionSummary[]>(
+        `/sessions?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&page=1&pageSize=${WEEK_PAGE_SIZE}`,
+      ),
   });
 }
 

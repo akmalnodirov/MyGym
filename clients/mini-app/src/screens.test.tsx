@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
 import { server } from "../test/msw/server";
-import { IDS, authTokens, profile } from "../test/msw/fixtures";
+import { IDS, authTokens, profile, program } from "../test/msw/fixtures";
 import { createQueryClient } from "./api/queryClient";
 import { AuthProvider } from "./auth/AuthProvider";
 import { clearTokens } from "./auth/tokenStore";
@@ -54,41 +54,49 @@ describe("the Today screen", () => {
     vi.useRealTimers();
   });
 
-  test("lists the active program's days and labels today's", async () => {
-    // The fixture's Push day is scheduled for Monday; 2026-11-23 is a Monday.
+  // The fixture's Push day is scheduled for Monday. 2026-11-23 is a Monday, the 24th a Tuesday.
+  function pinNow(date: Date): void {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    vi.setSystemTime(new Date("2026-11-23T09:00:00"));
+    vi.setSystemTime(date);
+  }
 
-    mount(<TodayScreen onOpenDay={noop} onResume={noop} onOpenHistory={noop} onOpenProfile={noop} />);
+  const MONDAY = new Date(2026, 10, 23, 9, 0);
 
-    expect(await screen.findByText("Push day")).toBeInTheDocument();
-    expect(screen.getByText("Today")).toBeInTheDocument();
+  function dayRow(label: RegExp) {
+    return screen.findByRole("button", { name: label });
+  }
+
+  test("lists the active program's days and labels today's", async () => {
+    pinNow(MONDAY);
+
+    mount(<TodayScreen onOpenDay={noop} onResume={noop} />);
+
+    const row = await dayRow(/Push day/);
+    expect(within(row).getByText("Today")).toBeInTheDocument();
   });
 
   test("does not label a day Today when nothing is scheduled for it", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    // A Tuesday.
-    vi.setSystemTime(new Date("2026-11-24T09:00:00"));
+    pinNow(new Date(2026, 10, 24, 9, 0));
 
-    mount(<TodayScreen onOpenDay={noop} onResume={noop} onOpenHistory={noop} onOpenProfile={noop} />);
+    mount(<TodayScreen onOpenDay={noop} onResume={noop} />);
 
-    await screen.findByText("Push day");
-    expect(screen.queryByText("Today")).toBeNull();
+    const row = await dayRow(/Push day/);
+    expect(within(row).queryByText("Today")).toBeNull();
   });
 
   test("leads with Resume workout when a session is open", async () => {
     await startSession();
 
-    mount(<TodayScreen onOpenDay={noop} onResume={noop} onOpenHistory={noop} onOpenProfile={noop} />);
+    mount(<TodayScreen onOpenDay={noop} onResume={noop} />);
 
     expect(await screen.findByText("Resume workout")).toBeInTheDocument();
-    expect(screen.getByText("in progress")).toBeInTheDocument();
+    expect(screen.getByText("In progress")).toBeInTheDocument();
   });
 
   test("does not show Resume when the API answers 204", async () => {
-    mount(<TodayScreen onOpenDay={noop} onResume={noop} onOpenHistory={noop} onOpenProfile={noop} />);
+    mount(<TodayScreen onOpenDay={noop} onResume={noop} />);
 
-    await screen.findByText("Push day");
+    await dayRow(/Push day/);
     // 204 means no workout in progress -- a normal state, not an error and not an empty session.
     expect(screen.queryByText("Resume workout")).toBeNull();
   });
@@ -97,7 +105,7 @@ describe("the Today screen", () => {
     await startSession();
     const onResume = vi.fn();
 
-    mount(<TodayScreen onOpenDay={noop} onResume={onResume} onOpenHistory={noop} onOpenProfile={noop} />);
+    mount(<TodayScreen onOpenDay={noop} onResume={onResume} />);
     await userEvent.click(await screen.findByText("Resume workout"));
 
     expect(onResume).toHaveBeenCalledWith(IDS.sessionId);
@@ -106,8 +114,8 @@ describe("the Today screen", () => {
   test("tapping a day reports the program and day ids", async () => {
     const onOpenDay = vi.fn();
 
-    mount(<TodayScreen onOpenDay={onOpenDay} onResume={noop} onOpenHistory={noop} onOpenProfile={noop} />);
-    await userEvent.click(await screen.findByText("Push day"));
+    mount(<TodayScreen onOpenDay={onOpenDay} onResume={noop} />);
+    await userEvent.click(await dayRow(/Push day/));
 
     expect(onOpenDay).toHaveBeenCalledWith(IDS.programId, IDS.dayId);
   });
@@ -115,9 +123,86 @@ describe("the Today screen", () => {
   test("shows guidance when there is no active program", async () => {
     server.use(http.get("/api/programs", () => HttpResponse.json([])));
 
-    mount(<TodayScreen onOpenDay={noop} onResume={noop} onOpenHistory={noop} onOpenProfile={noop} />);
+    mount(<TodayScreen onOpenDay={noop} onResume={noop} />);
 
     expect(await screen.findByText("No active program")).toBeInTheDocument();
+  });
+
+  test("the hero offers View workout for today's day and opens its preview", async () => {
+    pinNow(MONDAY);
+    const onOpenDay = vi.fn();
+
+    mount(<TodayScreen onOpenDay={onOpenDay} onResume={noop} />);
+    await userEvent.click(await screen.findByRole("button", { name: "View workout" }));
+
+    expect(screen.getByRole("heading", { name: "Push day" })).toBeInTheDocument();
+    expect(onOpenDay).toHaveBeenCalledWith(IDS.programId, IDS.dayId);
+  });
+
+  test("after finishing today's workout the hero says Done for today and names the next day", async () => {
+    pinNow(MONDAY);
+    server.use(
+      http.get("/api/sessions", () =>
+        HttpResponse.json([
+          {
+            id: "a7d0c1f2-0000-4000-8000-000000000001",
+            status: "Completed",
+            startedAt: new Date(2026, 10, 23, 7, 0).toISOString(),
+            completedAt: new Date(2026, 10, 23, 7, 54).toISOString(),
+            workingSetCount: 18,
+          },
+        ]),
+      ),
+    );
+
+    mount(<TodayScreen onOpenDay={noop} onResume={noop} />);
+
+    expect(await screen.findByRole("heading", { name: "Done for today" })).toBeInTheDocument();
+    expect(screen.getByText(/18 working sets · 54 min/)).toBeInTheDocument();
+    // A one-day program comes round again next Monday.
+    expect(screen.getByText("Next: Monday · Push day")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "View workout" })).toBeNull();
+  });
+
+  test("a program without weekdays shows no hero and lists YOUR WORKOUTS", async () => {
+    server.use(
+      http.get("/api/programs/:id", () =>
+        HttpResponse.json({ ...program, days: program.days.map((day) => ({ ...day, dayOfWeek: null })) }),
+      ),
+    );
+
+    mount(<TodayScreen onOpenDay={noop} onResume={noop} />);
+
+    expect(await screen.findByRole("heading", { name: /your workouts/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "View workout" })).toBeNull();
+    expect(screen.getByText("0 workouts this week")).toBeInTheDocument();
+  });
+
+  test("the week ring reads 1 of 2 workouts", async () => {
+    pinNow(new Date(2026, 10, 26, 9, 0));
+    server.use(
+      http.get("/api/programs/:id", () =>
+        HttpResponse.json({
+          ...program,
+          days: [...program.days, { ...program.days[0], id: "b1e6f8a0-0000-4000-8000-0000000000d2", order: 1, label: "Leg day", dayOfWeek: "Friday" }],
+        }),
+      ),
+      http.get("/api/sessions", () =>
+        HttpResponse.json([
+          {
+            id: "a7d0c1f2-0000-4000-8000-000000000001",
+            status: "Completed",
+            startedAt: new Date(2026, 10, 23, 7, 0).toISOString(),
+            completedAt: new Date(2026, 10, 23, 8, 0).toISOString(),
+            workingSetCount: 6,
+          },
+        ]),
+      ),
+    );
+
+    mount(<TodayScreen onOpenDay={noop} onResume={noop} />);
+
+    expect(await screen.findByRole("img", { name: "1 of 2 workouts" })).toBeInTheDocument();
   });
 });
 

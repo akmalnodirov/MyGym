@@ -545,3 +545,40 @@
     opacity: 1;
   }
 }
+
+/* ── Today ────────────────────────────────────────────────────────────── */
+.hero-card__line {
+  display: block;
+}
+
+.hero-card__meta .badge {
+  margin-right: var(--space-1);
+  vertical-align: 1px;
+}
+
+.week-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font: var(--text-headline);
+  font-variant-numeric: tabular-nums;
+}
+
+.week-day {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.week-day__weekday {
+  flex: none;
+  width: 2.4em;
+  color: var(--text-2);
+  font: var(--text-subhead);
+}
+
+.week-day__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

@@ -15,4 +15,7 @@ export const qk = {
   currentSession: () => ["session", "current"] as const,
   session: (id: string) => ["session", id] as const,
   sessions: (page: number) => ["sessions", page] as const,
+  // Under the "sessions" prefix, so completing a workout (which invalidates that prefix) refreshes
+  // the weekly ring too.
+  weekSessions: (startIso: string) => ["sessions", "week", startIso] as const,
 };
