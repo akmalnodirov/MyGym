@@ -1,7 +1,9 @@
 # MyGym — handoff
 
-**State as of 2026-12-08.** Sub-project 1 (the backend workout logger) and sub-project 2 (the
-Telegram Mini App client) are implemented, and both have now met real infrastructure:
+**State as of 2026-12-19:** the Mini App redesign is built and reviewed but not deployed; see
+[below](#the-mini-app-redesign-2026-12-19-built-not-deployed). The rest is as of 2026-12-08.
+Sub-project 1 (the backend workout logger) and sub-project 2 (the Telegram Mini App client) are
+implemented, and both have now met real infrastructure:
 
 - the integration suite ran against PostgreSQL;
 - CI passed every step for the first time;
@@ -23,7 +25,7 @@ This document records what is verified, what is not, and what to do next.
 | | |
 |---|---|
 | **Backend, passing** | **315 tests**: 261 unit, architecture and API tests, plus **54 integration tests** against PostgreSQL 17 through Testcontainers. Clean build, 0 warnings |
-| **Mini App, passing** | **199 tests**, typecheck clean, production build clean |
+| **Mini App, passing** | **260 tests**, typecheck clean, production build clean (2026-12-19, after the redesign) |
 | **Local stack** | `docker compose up --build` runs PostgreSQL, the API and Caddy. Both images and the Caddyfile have run, and the critical path passed a smoke test through Caddy on one origin |
 | **CI** | **Green for the first time.** All three jobs passed: 315/315 tests on `ubuntu-latest`, both Docker image builds, and the Caddyfile validation |
 | **Deployed** | On the owner's server, behind its nginx, with the program seeded; see [the deployment](#deployment-on-the-owners-server). Switched over on 2026-12-10: the webhook and the menu button point at the server, and the owner opened the app from Telegram on Android against it. The development machine's stack is stopped. Runs `f8b4288`; see [what runs](#deployment-on-the-owners-server) |
@@ -36,6 +38,70 @@ Compose v5.1.4) and in CI ([run 48016524003](https://github.com/akmalnodirov/MyG
 EF Core's InMemory provider is deliberately **not** used anywhere, because it ignores the unique
 indexes the integration tests exist to prove. A green suite built on it would be worse than no
 suite.
+
+## The Mini App redesign (2026-12-19): built, not deployed
+
+The Apple-like redesign ([spec](specs/2026-12-17-mini-app-redesign-design.md),
+[plan](plans/2026-12-18-mini-app-redesign.md)) is implemented on `main`, commits `bcdcdc2..93a7443`.
+It is frontend only: no API, contract or database change.
+
+What it is:
+- the app's own light and dark palette, following Telegram's dark-mode switch live;
+- a tab bar (Today, History, Profile);
+- a Today screen with one hero card (resume, done for today, today's workout, rest day) and the
+  week's ring;
+- grouped lists, a restyled session screen with a floating rest timer, and Profile as a settings
+  page whose Save appears only when something changed.
+
+**Verified.**
+- `npm run verify`: 260/260. `npm run build` is clean, and the bundle holds no mock or fake code.
+- Screenshots of every state in light and dark at 390×844, taken with the `?scenario=` mocks listed
+  in `clients/mini-app/README.md`.
+- A fresh whole-branch review found no critical issue. Its four important findings are fixed, each
+  with a test that failed first:
+  - a crash on Telegram 6.1–6.8 clients from the chrome colours;
+  - grey-on-grey contrast below 4.5:1;
+  - a late-Sunday workout missing from Monday's "Done for today";
+  - a stale Today after Finish.
+- The architect review: **APPROVED WITH SUGGESTIONS** (twice; the second time on its own follow-up).
+
+**Not verified: it has not run inside a Telegram client.** Everything above comes from jsdom and
+desktop-browser screenshots.
+
+**Next, in order. Each step is the owner's to approve.**
+1. The owner approves the screenshots. One open design question: the weight unit is a styled
+   dropdown rather than the spec's two-segment control.
+2. Optionally, a device check through a tunnel (asking first). On one iOS and one Android Telegram,
+   check:
+   - a theme switch mid-workout;
+   - the header and bottom-bar tint;
+   - the tab bar clearing the home indicator;
+   - log a set, then Finish, which should land on "Done for today";
+   - a profile save.
+3. Deploy the **web image only**, per [Updating](#deployment-on-the-owners-server): re-tag the
+   running API image with the new commit on the server. Then the owner checks it in Telegram, and
+   "What runs" is updated.
+
+**Behaviour changes to know about.**
+- History and Profile are tab roots, so they have no Telegram Back button, and Android's hardware
+  back closes the app from them.
+- Switching tabs throws away unsaved Profile edits without asking.
+
+**Left open.**
+- Architect suggestions:
+  - Today waits through the week query's retries, about 3.5 s, when `/sessions` fails;
+  - `color-mix()` drops tinted fills on WebViews older than Safari 16.2 or Chrome 111;
+  - Finish's broad invalidation causes one extra week request.
+- Review minors:
+  - the "Today" badge is missing from today's row on resume and done days;
+  - "1 workouts this week";
+  - the Profile draft is seeded only on first load, so a background refetch or "2.50" shows Save;
+  - the rest pill jumps during the push-in;
+  - the dev fake ignores later `prefers-color-scheme` changes;
+  - the collapsed exercise summary has no unit.
+
+**After it ships:** project 2, programs. Users pick a ready-made program or build their own,
+ready-made first, in a Programs tab. It needs its own brainstorm and spec.
 
 ## What the first real runs found
 
