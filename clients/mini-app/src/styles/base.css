@@ -73,9 +73,6 @@ select {
   text-transform: uppercase;
 }
 
-.tabular {
-  font-variant-numeric: tabular-nums;
-}
 
 @media (prefers-reduced-motion: reduce) {
   *,

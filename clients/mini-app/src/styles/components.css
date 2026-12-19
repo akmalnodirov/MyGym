@@ -20,29 +20,21 @@
   opacity: 0.85;
 }
 
-.button--filled,
-.button--primary {
+.button--filled {
   background: var(--accent);
   color: var(--on-accent);
 }
 
-.button--tinted,
-.button--secondary {
+.button--tinted {
   background: var(--accent-tint);
   color: var(--accent);
 }
 
 /* In light mode the accent on its own pale tint is about 4.1:1; a darker shade of it passes 4.5:1. */
-:root:not([data-scheme="dark"]) .button--tinted,
-:root:not([data-scheme="dark"]) .button--secondary {
+:root:not([data-scheme="dark"]) .button--tinted {
   color: color-mix(in srgb, var(--accent) 75%, #000000);
 }
 
-.button--plain {
-  background: none;
-  color: var(--accent);
-  padding-inline: 0;
-}
 
 .button--block {
   width: 100%;
@@ -259,7 +251,7 @@
   flex: none;
   width: var(--tap);
   height: var(--tap);
-  border: 2px solid var(--separator);
+  border: 2px solid var(--control-border);
   border-radius: 50%;
   padding: 0;
   background: none;
@@ -610,7 +602,7 @@
 
 .settings-row__label {
   flex: 1;
-  min-width: 8em;
+  min-width: 5em;
 }
 
 .settings-row__control {
@@ -626,7 +618,7 @@
 }
 
 .settings-row__control--wide {
-  width: 12em;
+  width: 10.5em;
 }
 
 .settings-row__select {
@@ -659,4 +651,28 @@
 
 .list-section + .list-section {
   margin-top: var(--space-6);
+}
+
+/* ── Launch message and error boundary ────────────────────────────────── */
+.launch-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: min(100%, 360px);
+  border-radius: var(--radius-card);
+  padding: var(--space-8) var(--space-6);
+  background: var(--surface);
+  text-align: center;
+}
+
+.launch-card__name {
+  margin: 0;
+  font: var(--text-title);
+}
+
+.launch-card__message {
+  margin: 0;
+  color: var(--text-2);
+  font: var(--text-subhead);
 }

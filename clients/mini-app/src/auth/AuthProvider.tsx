@@ -124,7 +124,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   if (state.phase === "signingIn") {
     return (
-      <div className="screen screen--centred" role="status" aria-live="polite">
+      <div className="screen screen--centred spinner" role="status" aria-live="polite">
+        <span className="spinner__indicator" aria-hidden="true" />
         Signing in…
       </div>
     );
@@ -133,10 +134,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   if (state.phase === "failed") {
     return (
       <div className="screen screen--centred" role="alert">
-        <p>{state.message}</p>
-        <button type="button" onClick={() => setAttempt((n) => n + 1)}>
-          Try again
-        </button>
+        <div className="launch-card">
+          <p className="launch-card__name">MyGym</p>
+          <p className="launch-card__message">{state.message}</p>
+          <button type="button" className="button button--tinted button--block" onClick={() => setAttempt((n) => n + 1)}>
+            Try again
+          </button>
+        </div>
       </div>
     );
   }

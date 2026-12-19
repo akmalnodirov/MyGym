@@ -29,11 +29,13 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
     return (
       <div className="screen screen--centred" role="alert">
-        <p>Something broke on this screen.</p>
-        <p className="list__secondary">Your logged sets are saved.</p>
-        <button type="button" className="button button--primary" onClick={() => window.location.reload()}>
-          Reload
-        </button>
+        <div className="launch-card">
+          <p className="launch-card__name">Something broke on this screen.</p>
+          <p className="launch-card__message">Your logged sets are saved.</p>
+          <button type="button" className="button button--filled button--block" onClick={() => window.location.reload()}>
+            Reload
+          </button>
+        </div>
       </div>
     );
   }

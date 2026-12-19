@@ -17,6 +17,8 @@
   --accent: #19803a;
   --on-accent: #ffffff;
   --danger: #d70015;
+  /* Outlines of controls (the empty check ring): 3:1 against --surface, unlike the hairlines. */
+  --control-border: #8e8e93;
   --shadow-float: 0 8px 24px rgb(0 0 0 / 14%);
 }
 
@@ -31,6 +33,7 @@
   --accent: #30d158;
   --on-accent: #000000;
   --danger: #ff453a;
+  --control-border: #8e8e93;
   --shadow-float: 0 8px 24px rgb(0 0 0 / 60%);
 }
 
