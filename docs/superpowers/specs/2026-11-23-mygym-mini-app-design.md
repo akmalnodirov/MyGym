@@ -7,6 +7,11 @@ sub-project 1. Written 2026-11-23.
 spec, which this document treats as the authority on the API) and commit `17d7e33`, which added the
 OpenAPI document this client generates its types from.
 
+**Amended 2026-12-19:** the look and layout in §5 (Telegram theme colours, a single Today screen,
+plain lists) are superseded by `docs/superpowers/specs/2026-12-17-mini-app-redesign-design.md`: the
+app's own light and dark palette, a tab bar (Today, History, Profile) and grouped lists. Everything
+else here still stands.
+
 ---
 
 ## 1. Purpose and scope

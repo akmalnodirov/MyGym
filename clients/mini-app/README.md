@@ -21,8 +21,11 @@ building one is its own piece of work.
 
 ```bash
 npm install
-VITE_USE_MSW=1 VITE_TELEGRAM_FAKE=1 npm run dev
+VITE_USE_MSW=1 VITE_TELEGRAM_FAKE=1 VITE_DEV_BOT_TOKEN=mock npm run dev
 ```
+
+If the browser console says the service worker script was not found, run
+`npx msw init public --save=false` once (the generated `public/mockServiceWorker.js` is git-ignored).
 
 Two independent fakes, because two independent things are missing outside Telegram:
 
@@ -32,6 +35,26 @@ Two independent fakes, because two independent things are missing outside Telegr
 - **`VITE_TELEGRAM_FAKE=1`** supplies a fake `TelegramRuntime`. Telegram's script defines
   `window.Telegram.WebApp` in a normal browser too, but its `initData` is empty there, so without
   this the app refuses to start and says to open it from the bot.
+- **`VITE_DEV_BOT_TOKEN`** can be any value here: the fake needs *some* token to produce a non-empty
+  `initData`, and the mock sign-in handler does not check the signature.
+
+#### Screen states: `?scenario=`
+
+Add `?scenario=<name>` to any URL to open the mocks in a particular state. This is how the redesign's
+screenshots are taken (light and dark, 390×844). The overrides live in `test/msw/scenarios.ts` and
+never reach the production bundle.
+
+| Scenario | What it shows |
+| --- | --- |
+| `today` | A four-day week with today's workout scheduled |
+| `resume` | A workout in progress, offered for resuming |
+| `done-today` | Today's workout finished, with the next one named |
+| `rest-day` | No workout scheduled today |
+| `unscheduled` | A program whose days have no weekdays |
+| `no-program` | No active program |
+| `live-session` | A workout with one set logged; open `/sessions/<id>` and log a set to see the rest timer |
+| `long-names` | Long exercise names, pounds and four-digit weights |
+| `error` | The programs request fails |
 
 ### Against a real local API
 

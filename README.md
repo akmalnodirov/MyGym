@@ -55,7 +55,7 @@ To work on the client without Docker at all:
 
 ```bash
 cd clients/mini-app
-VITE_USE_MSW=1 VITE_TELEGRAM_FAKE=1 npm install && npm run dev
+npm install && VITE_USE_MSW=1 VITE_TELEGRAM_FAKE=1 VITE_DEV_BOT_TOKEN=mock npm run dev
 ```
 
 That runs against mocked API responses and a fake Telegram runtime, so it needs no database, no API
