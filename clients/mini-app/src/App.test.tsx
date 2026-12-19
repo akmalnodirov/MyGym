@@ -29,10 +29,10 @@ describe("routing", () => {
 
   test("each route renders its screen", async () => {
     launch("/history");
-    expect(await screen.findByText("History")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "History" })).toBeInTheDocument();
 
     launch("/profile");
-    expect(await screen.findByText("Profile")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Profile" })).toBeInTheDocument();
 
     launch(`/programs/${IDS.programId}/days/${IDS.dayId}`);
     expect(await screen.findByText("Push day")).toBeInTheDocument();
@@ -70,17 +70,54 @@ describe("the Telegram back button", () => {
     expect(runtime.backButton.visible).toBe(false);
   });
 
-  test("is shown after navigating to a child route, and navigates back", async () => {
+  test("is shown after navigating to a pushed screen, and navigates back", async () => {
     launch();
-    await userEvent.click(await screen.findByText("History"));
-    await screen.findByText(/working set/);
+    await userEvent.click(await screen.findByText("Push day"));
+    await screen.findByText("Bench press");
 
     expect(runtime.backButton.visible).toBe(true);
 
     runtime.backButton.click();
 
+    // The preview also shows "Push day", so wait for it to leave before looking for Today's row.
+    await waitFor(() => expect(screen.queryByText("Bench press")).toBeNull());
     expect(await screen.findByText("Push day")).toBeInTheDocument();
     await waitFor(() => expect(runtime.backButton.visible).toBe(false));
+  });
+});
+
+describe("the tab bar", () => {
+  test("every tab root hides the Back button and shows the tab bar", async () => {
+    for (const path of ["/", "/history", "/profile"]) {
+      const view = launch(path);
+      expect(await screen.findByRole("navigation", { name: "Main" })).toBeInTheDocument();
+      expect(runtime.backButton.visible).toBe(false);
+      view.unmount();
+    }
+  });
+
+  test("pushed screens hide the tab bar and show Back", async () => {
+    launch(`/programs/${IDS.programId}/days/${IDS.dayId}`);
+    await screen.findByText("Bench press");
+
+    expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
+    expect(runtime.backButton.visible).toBe(true);
+  });
+
+  test("switching tabs does not stack history", async () => {
+    launch();
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+
+    await userEvent.click(within(nav).getByRole("button", { name: "History" }));
+    await screen.findByRole("heading", { name: "History" });
+    expect(runtime.backButton.visible).toBe(false);
+    expect(within(nav).getByRole("button", { name: "History" })).toHaveAttribute("aria-current", "page");
+
+    await userEvent.click(within(nav).getByRole("button", { name: "Profile" }));
+    await screen.findByRole("heading", { name: "Profile" });
+    expect(runtime.backButton.visible).toBe(false);
+    expect(within(nav).getByRole("button", { name: "Profile" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("button", { name: "Today" })).not.toHaveAttribute("aria-current");
   });
 });
 

@@ -471,3 +471,77 @@
   color: var(--text-2);
   font: var(--text-subhead);
 }
+
+/* ── Tab bar ──────────────────────────────────────────────────────────── */
+.tab-bar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: space-around;
+  border-top: 0.5px solid var(--separator);
+  padding: 4px var(--space-2) calc(4px + var(--safe-bottom));
+  background: var(--surface);
+}
+
+@supports ((backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px))) {
+  .tab-bar {
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+}
+
+.tab-bar__tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--tap);
+  border: 0;
+  padding: 4px 0 2px;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.tab-bar__tab--active {
+  color: var(--accent);
+}
+
+.tab-bar__label {
+  font: 500 11px/1.2 var(--font);
+  letter-spacing: 0.01em;
+}
+
+/* ── Screen transitions ───────────────────────────────────────────────── */
+.view--pushed {
+  animation: push-in var(--duration-push) var(--ease-out);
+}
+
+.view--tab {
+  animation: fade-in var(--duration-fade) ease-out;
+}
+
+@keyframes push-in {
+  from {
+    transform: translateX(28%);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

@@ -10,17 +10,32 @@ import {
 import { useBackButton } from "./telegram/useBackButton";
 import { useColorScheme } from "./telegram/useColorScheme";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { TabBar } from "./ui/TabBar";
+import type { IconName } from "./ui/Icon";
 import { TodayScreen } from "./today/TodayScreen";
 import { DayPreviewScreen } from "./preview/DayPreviewScreen";
 import { SessionScreen } from "./session/SessionScreen";
 import { HistoryScreen } from "./history/HistoryScreen";
 import { ProfileScreen } from "./profile/ProfileScreen";
 
+/** The top-level screens. Each is a tab: no Back button, and switching between them never stacks. */
+export const TAB_ROOTS = ["/", "/history", "/profile"] as const;
+
+const TABS: { path: (typeof TAB_ROOTS)[number]; label: string; icon: IconName }[] = [
+  { path: "/", label: "Today", icon: "today" },
+  { path: "/history", label: "History", icon: "history" },
+  { path: "/profile", label: "Profile", icon: "profile" },
+];
+
+function isTabRoot(pathname: string): boolean {
+  return (TAB_ROOTS as readonly string[]).includes(pathname);
+}
+
 /**
  * The shell every route renders inside.
  *
- * It owns the two pieces of Telegram chrome that are global rather than per-screen: the colour
- * scheme, and the back button's mapping to history depth. Screens declare their main button
+ * It owns what is global rather than per-screen: the colour scheme, the tab bar, and the back
+ * button's mapping to history depth. Screens declare their main button
  * individually, because that one changes with what the screen does.
  */
 function Shell() {
@@ -31,8 +46,9 @@ function Shell() {
   // Whether there is anywhere to go back to comes from the route, not from window.history.
   // Reading window.history.state.idx coupled this to the browser router -- a memory router never
   // touches it -- and it is also wrong for a deep link: Telegram can open the app straight on a
-  // session with an empty history, where the athlete still needs a way back to Today.
-  const atRoot = location.pathname === "/";
+  // session with an empty history, where the athlete still needs a way back to Today. Tab roots
+  // are reached from the tab bar, so they have no Back.
+  const atTabRoot = isTabRoot(location.pathname);
 
   // Counts in-app navigations so going back can use history when there is history, and fall back
   // to Today when the app was opened directly on a child route.
@@ -42,14 +58,28 @@ function Shell() {
   }, [location.key]);
 
   useBackButton({
-    canGoBack: !atRoot,
+    canGoBack: !atTabRoot,
     onBack: () => void (visits.current > 1 ? navigate(-1) : navigate("/", { replace: true })),
   });
 
   return (
-    <ErrorBoundary>
-      <Outlet />
-    </ErrorBoundary>
+    <>
+      {/* Keyed by path so each screen enters with its transition: a slide when pushed, a fade
+          between tabs. */}
+      <div key={location.pathname} className={atTabRoot ? "view view--tab" : "view view--pushed"}>
+        <ErrorBoundary>
+          <Outlet />
+        </ErrorBoundary>
+      </div>
+      {atTabRoot ? (
+        <TabBar
+          tabs={TABS}
+          activePath={location.pathname}
+          // replace: tabs are siblings, so moving between them must not build a Back history.
+          onSelect={(path) => void navigate(path, { replace: true })}
+        />
+      ) : null}
+    </>
   );
 }
 
