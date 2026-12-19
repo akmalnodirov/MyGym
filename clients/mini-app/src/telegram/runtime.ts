@@ -35,7 +35,6 @@ export interface TelegramRuntime {
   /** The signed query string Telegram provides; empty outside Telegram. */
   readonly initData: string;
   readonly languageCode: string | null;
-  readonly themeParams: Readonly<Record<string, string>>;
   /** The user's Telegram light/dark setting, read live. */
   readonly colorScheme: ColorScheme;
   /** Registers a handler for Telegram's theme change and returns its unsubscribe function. */
@@ -75,7 +74,6 @@ interface TelegramWebAppButton {
 interface TelegramWebApp {
   initData: string;
   initDataUnsafe?: { user?: { language_code?: string } };
-  themeParams?: Record<string, string>;
   colorScheme: string;
   // Theme events and colour setters arrived in later Bot API versions (6.1–7.10); older clients
   // lack them, so they are optional and every call site checks before calling.
@@ -144,7 +142,6 @@ export function createRealRuntime(): TelegramRuntime {
   return {
     initData: webApp.initData,
     languageCode: webApp.initDataUnsafe?.user?.language_code ?? null,
-    themeParams: webApp.themeParams ?? {},
     get colorScheme(): ColorScheme {
       return webApp.colorScheme === "dark" ? "dark" : "light";
     },

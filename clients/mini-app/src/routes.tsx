@@ -8,7 +8,7 @@ import {
   type RouteObject,
 } from "react-router";
 import { useBackButton } from "./telegram/useBackButton";
-import { useThemeParams } from "./telegram/useThemeParams";
+import { useColorScheme } from "./telegram/useColorScheme";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { TodayScreen } from "./today/TodayScreen";
 import { DayPreviewScreen } from "./preview/DayPreviewScreen";
@@ -19,14 +19,14 @@ import { ProfileScreen } from "./profile/ProfileScreen";
 /**
  * The shell every route renders inside.
  *
- * It owns the two pieces of Telegram chrome that are global rather than per-screen: the theme
- * variables, and the back button's mapping to history depth. Screens declare their main button
+ * It owns the two pieces of Telegram chrome that are global rather than per-screen: the colour
+ * scheme, and the back button's mapping to history depth. Screens declare their main button
  * individually, because that one changes with what the screen does.
  */
 function Shell() {
   const navigate = useNavigate();
   const location = useLocation();
-  useThemeParams();
+  useColorScheme();
 
   // Whether there is anywhere to go back to comes from the route, not from window.history.
   // Reading window.history.state.idx coupled this to the browser router -- a memory router never

@@ -1,0 +1,88 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: var(--text-body);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.screen {
+  /* The bottom room keeps the last row clear of the floating rest pill and the tab bar. */
+  padding: var(--space-2) var(--space-4) calc(96px + var(--safe-bottom));
+  min-height: 100vh;
+}
+
+.screen--centred {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.large-title {
+  margin: var(--space-2) 0 0;
+  font: var(--text-large-title);
+  letter-spacing: 0.01em;
+}
+
+.title {
+  margin: var(--space-2) 0 0;
+  font: var(--text-title);
+}
+
+.subhead {
+  margin: var(--space-1) 0 0;
+  color: var(--text-2);
+  font: var(--text-subhead);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-header {
+  margin: var(--space-6) var(--space-4) var(--space-2);
+  color: var(--text-2);
+  font: var(--text-footnote);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

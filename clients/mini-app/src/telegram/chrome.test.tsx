@@ -1,10 +1,10 @@
 import { describe, expect, test, vi } from "vitest";
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { TelegramProvider } from "./TelegramProvider";
 import { useMainButton } from "./useMainButton";
 import { useBackButton } from "./useBackButton";
-import { useThemeParams } from "./useThemeParams";
+import { useColorScheme } from "./useColorScheme";
 import { useClosingConfirmation } from "./useClosingConfirmation";
 import { createFakeRuntime, type FakeTelegramRuntime } from "./fake-runtime";
 
@@ -169,28 +169,46 @@ describe("TelegramProvider", () => {
   });
 });
 
-describe("useThemeParams", () => {
+describe("useColorScheme", () => {
   function Themed() {
-    useThemeParams();
+    useColorScheme();
     return null;
   }
 
-  test("publishes Telegram's theme as CSS custom properties", () => {
+  function lightRuntime(): FakeTelegramRuntime {
     const runtime = createFakeRuntime();
+    runtime.setColorScheme("light");
+    return runtime;
+  }
+
+  test("marks the document with the runtime's scheme and tints Telegram's chrome", () => {
+    const runtime = lightRuntime();
 
     render(wrap(runtime, <Themed />));
 
-    expect(document.documentElement.style.getPropertyValue("--tg-bg-color")).toBe("#ffffff");
-    expect(document.documentElement.style.getPropertyValue("--tg-button-color")).toBe("#2481cc");
-    expect(document.documentElement.style.getPropertyValue("--tg-secondary-bg-color")).toBe("#f1f1f1");
+    expect(document.documentElement.dataset.scheme).toBe("light");
+    expect(runtime.chromeColor).toBe("#F2F2F7");
+    expect(runtime.mainButtonColors).toEqual({ background: "#19803A", text: "#FFFFFF" });
   });
 
-  test("removes the properties on unmount rather than leaving them on the document", () => {
-    const runtime = createFakeRuntime();
+  test("switching Telegram to dark re-applies everything without a remount", () => {
+    const runtime = lightRuntime();
+    render(wrap(runtime, <Themed />));
 
+    act(() => runtime.setColorScheme("dark"));
+
+    expect(document.documentElement.dataset.scheme).toBe("dark");
+    expect(runtime.chromeColor).toBe("#000000");
+    expect(runtime.mainButtonColors).toEqual({ background: "#30D158", text: "#000000" });
+  });
+
+  test("unmounting stops listening", () => {
+    const runtime = lightRuntime();
     render(wrap(runtime, <Themed />)).unmount();
 
-    expect(document.documentElement.style.getPropertyValue("--tg-bg-color")).toBe("");
+    act(() => runtime.setColorScheme("dark"));
+
+    expect(document.documentElement.dataset.scheme).toBe("light");
   });
 });
 

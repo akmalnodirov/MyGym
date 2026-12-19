@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { createFakeRuntime, signInitData } from "./fake-runtime";
 
 const BOT_TOKEN = "123456:development-bot-token";
@@ -51,11 +51,16 @@ test("the hash covers the user payload, so tampering invalidates it", async () =
   expect(new URLSearchParams(original).get("hash")).not.toBe(new URLSearchParams(tampered).get("hash"));
 });
 
-test("the fake exposes Telegram's default theme so the app is styled in development", () => {
-  const runtime = createFakeRuntime();
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
-  expect(runtime.themeParams["bg_color"]).toBe("#ffffff");
-  expect(runtime.isFake).toBe(true);
+test("the fake follows the browser's colour scheme, so development shows both palettes", () => {
+  expect(createFakeRuntime().colorScheme).toBe("light");
+  expect(createFakeRuntime().isFake).toBe(true);
+
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(prefers-color-scheme: dark)" }));
+  expect(createFakeRuntime().colorScheme).toBe("dark");
 });
 
 test("the fake starts with no initData, since an unsigned string would fail confusingly", () => {

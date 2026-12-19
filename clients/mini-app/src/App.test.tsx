@@ -52,11 +52,13 @@ describe("routing", () => {
     expect(runtime.expandCount).toBe(1);
   });
 
-  test("the theme is published as CSS custom properties", async () => {
+  test("the document is marked with the colour scheme and Telegram's chrome is tinted", async () => {
+    runtime.setColorScheme("dark");
     launch();
     await screen.findByText("MyGym");
 
-    expect(document.documentElement.style.getPropertyValue("--tg-bg-color")).toBe("#ffffff");
+    expect(document.documentElement.dataset.scheme).toBe("dark");
+    expect(runtime.chromeColor).toBe("#000000");
   });
 });
 

@@ -132,20 +132,6 @@ export async function signInitData(options: {
   return sorted.toString();
 }
 
-/**
- * Telegram's own theme defaults, so the fake exercises the same CSS custom properties the real
- * runtime sets rather than leaving the app unstyled in development.
- */
-const FAKE_THEME: Record<string, string> = {
-  bg_color: "#ffffff",
-  text_color: "#000000",
-  hint_color: "#707579",
-  link_color: "#2481cc",
-  button_color: "#2481cc",
-  button_text_color: "#ffffff",
-  secondary_bg_color: "#f1f1f1",
-};
-
 // Outside Telegram the browser's own setting stands in for Telegram's.
 function initialColorScheme(): ColorScheme {
   if (typeof window.matchMedia !== "function") return "light";
@@ -177,7 +163,6 @@ export function createFakeRuntime(options?: { initData?: string }): FakeTelegram
       state.initData = initData;
     },
     languageCode: DEV_USER.language_code,
-    themeParams: FAKE_THEME,
     get colorScheme() {
       return state.colorScheme;
     },
