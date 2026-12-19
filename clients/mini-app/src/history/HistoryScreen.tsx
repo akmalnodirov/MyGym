@@ -1,21 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import type { components } from "../api/generated";
 import { useSessionSummaries } from "../api/queries";
+import { Badge } from "../ui/Badge";
 import { EmptyState } from "../ui/EmptyState";
 import { ErrorBanner } from "../ui/ErrorBanner";
+import { ListGroup } from "../ui/ListGroup";
+import { ListRow } from "../ui/ListRow";
 import { Skeleton } from "../ui/Skeleton";
+import { describeSession, formatDay, groupByMonth } from "./historyFormat";
 
 type SessionSummary = components["schemas"]["SessionSummaryResponse"];
 
 const PAGE_SIZE = 20;
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-}
 
 export function HistoryScreen({ onOpenSession }: { onOpenSession: (sessionId: string) => void }) {
   const [page, setPage] = useState(1);
@@ -38,55 +34,73 @@ export function HistoryScreen({ onOpenSession }: { onOpenSession: (sessionId: st
     [pages],
   );
 
+  const header = (
+    <header>
+      <h1 className="large-title">History</h1>
+    </header>
+  );
+
   if (query.isError) {
-    return <ErrorBanner message="Could not load your history." onRetry={() => void query.refetch()} />;
+    return (
+      <div className="screen">
+        {header}
+        <ErrorBanner message="Could not load your history." onRetry={() => void query.refetch()} />
+      </div>
+    );
   }
 
-  if (!query.isSuccess && sessions.length === 0) return (
-      <>
+  if (!query.isSuccess && sessions.length === 0) {
+    return (
+      <div className="screen">
+        {header}
         <p className="visually-hidden" role="status">
           Loading history…
         </p>
         <Skeleton rows={5} />
-      </>
+      </div>
     );
+  }
 
   const lastPage = pages[page] ?? [];
   const mightHaveMore = lastPage.length === PAGE_SIZE;
 
   return (
     <div className="screen">
-      <header className="session__header">
-        <h1 className="session__title">History</h1>
-      </header>
+      {header}
 
       {sessions.length === 0 ? (
         <EmptyState title="No workouts yet">
           <p>Finish a workout and it will show up here.</p>
         </EmptyState>
       ) : (
-        <ul className="list">
-          {sessions.map((session) => (
-            <li className="list__item" key={session.id}>
-              <button type="button" className="list__button" onClick={() => onOpenSession(session.id)}>
-                <span>
-                  <span className="list__primary">{formatDate(session.startedAt)}</span>
-                  <span className="list__secondary">
-                    {session.workingSetCount} working set{session.workingSetCount === 1 ? "" : "s"}
-                    {session.status === "Completed" ? "" : ` · ${session.status}`}
-                  </span>
-                </span>
-                <span aria-hidden="true">›</span>
-              </button>
-            </li>
+        <div className="history">
+          {groupByMonth(sessions).map((group) => (
+            <ListGroup key={group.month} header={group.month}>
+              {group.sessions.map((session) => (
+                <ListRow
+                  key={session.id}
+                  primary={formatDay(session.startedAt)}
+                  secondary={describeSession(session)}
+                  trailing={
+                    session.status === "Completed" ? undefined : (
+                      <Badge tone={session.status === "Abandoned" ? "neutral" : "accent"}>
+                        {session.status === "InProgress" ? "In progress" : session.status}
+                      </Badge>
+                    )
+                  }
+                  onClick={() => onOpenSession(session.id)}
+                  chevron
+                />
+              ))}
+            </ListGroup>
           ))}
-        </ul>
+        </div>
       )}
 
       {!mightHaveMore ? null : (
         <button
           type="button"
-          className="button button--secondary"
+          className="button button--tinted button--block history__more"
           disabled={query.isFetching}
           onClick={() => setPage((n) => n + 1)}
         >

@@ -220,9 +220,17 @@ describe("the Day preview screen", () => {
 
     expect(await screen.findByText("Push day")).toBeInTheDocument();
     expect(screen.getByText("Bench press")).toBeInTheDocument();
-    // The backend's round-down values, carried through the preview unchanged.
-    expect(screen.getByText(/20kg×10\s+40kg×5\s+62\.5kg×3\?/)).toBeInTheDocument();
-    expect(screen.getByText(/3 × 8-10 @ 80kg/)).toBeInTheDocument();
+    // The backend's round-down values, carried through the preview unchanged, one step per row;
+    // the third step is optional.
+    const steps = within(screen.getByRole("list", { name: "Warm-up for Bench press" })).getAllByRole("listitem");
+    expect(steps).toHaveLength(3);
+    expect(steps[0]).toHaveTextContent(/^20 kg × 10$/);
+    expect(steps[1]).toHaveTextContent(/^40 kg × 5$/);
+    expect(steps[2]).toHaveTextContent(/^62\.5 kg × 3/);
+    expect(within(steps[2] as HTMLElement).getByText("optional")).toBeInTheDocument();
+    expect(within(steps[0] as HTMLElement).queryByText("optional")).toBeNull();
+    expect(screen.getAllByText(/^3 × 8–10 · rest/).length).toBeGreaterThan(0);
+    expect(screen.getByText("80 kg")).toBeInTheDocument();
   });
 
   test("the main button starts the session and reports its id", async () => {
@@ -281,7 +289,8 @@ describe("the Day preview screen", () => {
 
     mount(<DayPreviewScreen {...props} />);
 
-    expect(await screen.findByText(/3 × 8-10 @ —/)).toBeInTheDocument();
+    expect(await screen.findByText(/^3 × 8–10 · rest/)).toBeInTheDocument();
+    expect(screen.getByText("—")).toBeInTheDocument();
     expect(screen.queryByText(/null|NaN/)).toBeNull();
   });
 
@@ -297,16 +306,28 @@ describe("the History screen", () => {
   test("lists past sessions with their date and working-set count", async () => {
     mount(<HistoryScreen onOpenSession={noop} />);
 
-    expect(await screen.findByText(/6 working sets/)).toBeInTheDocument();
+    expect(await screen.findByText(/\b6 sets\b/)).toBeInTheDocument();
   });
 
   test("tapping a session reports its id", async () => {
     const onOpenSession = vi.fn();
     mount(<HistoryScreen onOpenSession={onOpenSession} />);
 
-    await userEvent.click(await screen.findByText(/6 working sets/));
+    await userEvent.click(await screen.findByText(/\b6 sets\b/));
 
     expect(onOpenSession).toHaveBeenCalledWith(IDS.completedSessionId);
+  });
+
+  test("history groups sessions by month and shows duration", async () => {
+    mount(<HistoryScreen onOpenSession={noop} />);
+
+    // The fixture: 20 Nov 2026, 09:00 to 10:12, six working sets. The header is in the device's
+    // locale ("November 2026" in English), so the expected text comes from the same formatter.
+    const november = new Date(2026, 10, 20).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    const month = await screen.findByRole("heading", { name: november });
+    const group = month.closest("section");
+    expect(group).not.toBeNull();
+    expect(within(group as HTMLElement).getByText("72 min · 6 sets")).toBeInTheDocument();
   });
 
   test("shows an empty state before the first workout", async () => {
@@ -335,13 +356,13 @@ describe("the History screen", () => {
     );
 
     mount(<HistoryScreen onOpenSession={noop} />);
-    await screen.findByText(/100 working sets/);
+    await screen.findByText(/\b100 sets\b/);
 
     await userEvent.click(screen.getByRole("button", { name: "Load more" }));
 
     // Appended, not replaced: page one is still on screen alongside page two.
-    expect(await screen.findByText(/200 working sets/)).toBeInTheDocument();
-    expect(screen.getByText(/100 working sets/)).toBeInTheDocument();
+    expect(await screen.findByText(/\b200 sets\b/)).toBeInTheDocument();
+    expect(screen.getByText(/\b100 sets\b/)).toBeInTheDocument();
     // Five rows is a partial page, so there is nothing more to load.
     await waitFor(() => expect(screen.queryByRole("button", { name: "Load more" })).toBeNull());
   });

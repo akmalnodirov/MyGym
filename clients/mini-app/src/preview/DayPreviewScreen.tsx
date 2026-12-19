@@ -6,8 +6,7 @@ import { messageForCode, recoveryForCode } from "../errors/codes";
 import { useMainButton } from "../telegram/useMainButton";
 import { ErrorBanner } from "../ui/ErrorBanner";
 import { Spinner } from "../ui/Spinner";
-
-const UNIT_LABEL: Record<string, string> = { Kilograms: "kg", Pounds: "lb" };
+import { PreviewExerciseCard } from "./PreviewExerciseCard";
 
 export interface DayPreviewScreenProps {
   programId: string;
@@ -53,60 +52,48 @@ export function DayPreviewScreen({
   if (preview.isError) {
     const error = preview.error;
     return (
-      <ErrorBanner
-        message={error instanceof ApiError ? messageForCode(error.errorCode) : "Could not load this day."}
-        onRetry={onLeave}
-        retryLabel="Back to today"
-      />
+      <div className="screen">
+        <ErrorBanner
+          message={error instanceof ApiError ? messageForCode(error.errorCode) : "Could not load this day."}
+          onRetry={onLeave}
+          retryLabel="Back to today"
+        />
+      </div>
     );
   }
 
-  if (!preview.isSuccess) return <Spinner label="Loading day" />;
+  if (!preview.isSuccess) {
+    return (
+      <div className="screen">
+        <Spinner label="Loading day" />
+      </div>
+    );
+  }
 
   const startError =
     start.error !== null && recoveryForCode(start.error.errorCode) !== "resumeCurrentSession"
       ? messageForCode(start.error.errorCode)
       : null;
 
+  const exercises = preview.data.exercises;
+  const workingSets = exercises.reduce((total, exercise) => total + exercise.workingSetCount, 0);
+
   return (
     <div className="screen">
       <header className="session__header">
-        <h1 className="session__title">{preview.data.label}</h1>
-        <p className="session__count">
-          {preview.data.exercises.length} exercise{preview.data.exercises.length === 1 ? "" : "s"}
+        <h1 className="title">{preview.data.label}</h1>
+        <p className="subhead">
+          {exercises.length} exercise{exercises.length === 1 ? "" : "s"} · {workingSets} working set
+          {workingSets === 1 ? "" : "s"}
         </p>
       </header>
 
       {startError === null ? null : <ErrorBanner message={startError} />}
 
       <ul className="session__exercises">
-        {preview.data.exercises.map((exercise) => {
-          const unit = UNIT_LABEL[exercise.weightUnit] ?? exercise.weightUnit;
-          return (
-            <li className="card" key={exercise.exerciseId}>
-              <p className="card__name">{nameFor(exercise.exerciseId)}</p>
-              <p className="card__target">
-                {exercise.workingSetCount} × {exercise.targetRepMin}-{exercise.targetRepMax}
-                {" @ "}
-                {/* A dash, never "null" or NaN: no history means no suggestion yet. */}
-                {exercise.suggestedWorkingWeight === null
-                  ? "—"
-                  : `${exercise.suggestedWorkingWeight}${unit}`}
-                {" · rest "}
-                {Math.round(exercise.restMinSeconds / 60)}-{Math.round(exercise.restMaxSeconds / 60)}m
-              </p>
-              {exercise.warmup.length === 0 ? null : (
-                <p className="card__summary">
-                  warm-up{" "}
-                  {exercise.warmup
-                    .map((step) => `${step.weight}${unit}×${step.reps}${step.isOptional ? "?" : ""}`)
-                    .join("  ")}
-                </p>
-              )}
-              {exercise.notes === null ? null : <p className="card__summary">{exercise.notes}</p>}
-            </li>
-          );
-        })}
+        {exercises.map((exercise) => (
+          <PreviewExerciseCard key={exercise.exerciseId} exercise={exercise} name={nameFor(exercise.exerciseId)} />
+        ))}
       </ul>
     </div>
   );

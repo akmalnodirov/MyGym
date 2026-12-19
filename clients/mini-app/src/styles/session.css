@@ -319,3 +319,60 @@
     transform: translateX(-50%);
   }
 }
+
+/* ── Day preview ──────────────────────────────────────────────────────── */
+.preview-card .card__name {
+  margin: 0;
+}
+
+.preview-card__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.preview-card__step,
+.preview-card__working {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+}
+
+.preview-card__step + .preview-card__step {
+  border-top: 0.5px solid var(--separator);
+}
+
+.preview-card__figure {
+  font: var(--text-headline);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-card__working {
+  justify-content: space-between;
+  margin-top: var(--space-3);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-2);
+}
+
+.preview-card__working-label {
+  color: var(--text-2);
+  font: var(--text-subhead);
+}
+
+.preview-card__notes {
+  margin: var(--space-3) 0 0;
+  color: var(--text-2);
+  font: var(--text-subhead);
+}
+
+/* ── History ──────────────────────────────────────────────────────────── */
+.history {
+  margin-top: var(--space-5);
+}
+
+.history__more {
+  margin-top: var(--space-4);
+}

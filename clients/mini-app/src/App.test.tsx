@@ -166,7 +166,8 @@ describe("the critical path", () => {
     // The preview — the screen that replaces the text file.
     await userEvent.click(screen.getByRole("button", { name: /Push day/ }));
     await screen.findByText("Bench press");
-    expect(screen.getByText(/20kg×10\s+40kg×5\s+62\.5kg×3\?/)).toBeInTheDocument();
+    const steps = within(screen.getByRole("list", { name: "Warm-up for Bench press" })).getAllByRole("listitem");
+    expect(steps.map((step) => step.textContent)).toEqual(["20 kg × 10", "40 kg × 5", "62.5 kg × 3optional"]);
 
     // Start, via Telegram's own main button.
     expect(runtime.mainButton.text).toBe("Start workout");
