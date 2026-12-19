@@ -24,11 +24,25 @@ export interface TelegramButton {
   onClick(callback: () => void): () => void;
 }
 
+export type ColorScheme = "light" | "dark";
+
+export interface MainButtonColors {
+  background: string;
+  text: string;
+}
+
 export interface TelegramRuntime {
   /** The signed query string Telegram provides; empty outside Telegram. */
   readonly initData: string;
   readonly languageCode: string | null;
   readonly themeParams: Readonly<Record<string, string>>;
+  /** The user's Telegram light/dark setting, read live. */
+  readonly colorScheme: ColorScheme;
+  /** Registers a handler for Telegram's theme change and returns its unsubscribe function. */
+  onThemeChanged(callback: () => void): () => void;
+  /** Tints Telegram's header, background and bottom bar; each call is skipped on clients without it. */
+  setChromeColors(background: string): void;
+  setMainButtonColors(colors: MainButtonColors): void;
   readonly backButton: TelegramButton;
   readonly mainButton: TelegramButton;
   /** True for the development fake, so the provider can render on-page stand-in controls. */
@@ -37,6 +51,9 @@ export interface TelegramRuntime {
   enableClosingConfirmation(): void;
   disableClosingConfirmation(): void;
   notifySuccess(): void;
+  notifyError(): void;
+  impact(style: "light" | "medium"): void;
+  selectionChanged(): void;
 }
 
 // ── The shape of the real SDK, declared rather than imported ───────────────
@@ -52,12 +69,21 @@ interface TelegramWebAppButton {
   hideProgress?(): void;
   onClick(callback: () => void): void;
   offClick(callback: () => void): void;
+  setParams?(params: { color?: string; text_color?: string }): void;
 }
 
 interface TelegramWebApp {
   initData: string;
   initDataUnsafe?: { user?: { language_code?: string } };
   themeParams?: Record<string, string>;
+  colorScheme: string;
+  // Theme events and colour setters arrived in later Bot API versions (6.1–7.10); older clients
+  // lack them, so they are optional and every call site checks before calling.
+  onEvent?(event: "themeChanged", handler: () => void): void;
+  offEvent?(event: "themeChanged", handler: () => void): void;
+  setHeaderColor?(color: string): void;
+  setBackgroundColor?(color: string): void;
+  setBottomBarColor?(color: string): void;
   BackButton: TelegramWebAppButton;
   MainButton: TelegramWebAppButton;
   expand(): void;
@@ -65,6 +91,8 @@ interface TelegramWebApp {
   disableClosingConfirmation(): void;
   HapticFeedback?: {
     notificationOccurred(type: "error" | "success" | "warning"): void;
+    impactOccurred?(style: "light" | "medium" | "heavy" | "rigid" | "soft"): void;
+    selectionChanged?(): void;
   };
 }
 
@@ -117,6 +145,22 @@ export function createRealRuntime(): TelegramRuntime {
     initData: webApp.initData,
     languageCode: webApp.initDataUnsafe?.user?.language_code ?? null,
     themeParams: webApp.themeParams ?? {},
+    get colorScheme(): ColorScheme {
+      return webApp.colorScheme === "dark" ? "dark" : "light";
+    },
+    onThemeChanged: (callback) => {
+      // The same function goes to offEvent, so it is kept rather than re-wrapped.
+      const handler = () => callback();
+      webApp.onEvent?.("themeChanged", handler);
+      return () => webApp.offEvent?.("themeChanged", handler);
+    },
+    setChromeColors: (background) => {
+      webApp.setHeaderColor?.(background);
+      webApp.setBackgroundColor?.(background);
+      webApp.setBottomBarColor?.(background);
+    },
+    setMainButtonColors: ({ background, text }) =>
+      webApp.MainButton.setParams?.({ color: background, text_color: text }),
     backButton: adaptButton(webApp.BackButton),
     mainButton: adaptButton(webApp.MainButton),
     isFake: false,
@@ -124,5 +168,8 @@ export function createRealRuntime(): TelegramRuntime {
     enableClosingConfirmation: () => webApp.enableClosingConfirmation(),
     disableClosingConfirmation: () => webApp.disableClosingConfirmation(),
     notifySuccess: () => webApp.HapticFeedback?.notificationOccurred("success"),
+    notifyError: () => webApp.HapticFeedback?.notificationOccurred("error"),
+    impact: (style) => webApp.HapticFeedback?.impactOccurred?.(style),
+    selectionChanged: () => webApp.HapticFeedback?.selectionChanged?.(),
   };
 }

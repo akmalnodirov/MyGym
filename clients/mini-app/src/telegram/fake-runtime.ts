@@ -1,4 +1,4 @@
-import type { TelegramButton, TelegramRuntime } from "./runtime";
+import type { ColorScheme, MainButtonColors, TelegramButton, TelegramRuntime } from "./runtime";
 
 /**
  * A development and test stand-in for the Telegram runtime.
@@ -24,7 +24,14 @@ export interface FakeTelegramRuntime extends TelegramRuntime {
   readonly successNotifications: number;
   readonly closingConfirmationEnabled: boolean;
   readonly expandCount: number;
+  readonly chromeColor: string | null;
+  readonly mainButtonColors: MainButtonColors | null;
+  readonly impacts: number;
+  readonly selections: number;
+  readonly errorNotifications: number;
   setInitData(initData: string): void;
+  /** Test and development hook: switches the scheme and fires theme-changed handlers, as Telegram does. */
+  setColorScheme(scheme: ColorScheme): void;
 }
 
 function createFakeButton(): FakeButton {
@@ -139,14 +146,27 @@ const FAKE_THEME: Record<string, string> = {
   secondary_bg_color: "#f1f1f1",
 };
 
+// Outside Telegram the browser's own setting stands in for Telegram's.
+function initialColorScheme(): ColorScheme {
+  if (typeof window.matchMedia !== "function") return "light";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
 export function createFakeRuntime(options?: { initData?: string }): FakeTelegramRuntime {
   const backButton = createFakeButton();
   const mainButton = createFakeButton();
+  const themeHandlers = new Set<() => void>();
   const state = {
     initData: options?.initData ?? "",
     successNotifications: 0,
+    errorNotifications: 0,
+    impacts: 0,
+    selections: 0,
     closingConfirmationEnabled: false,
     expandCount: 0,
+    colorScheme: initialColorScheme(),
+    chromeColor: null as string | null,
+    mainButtonColors: null as MainButtonColors | null,
   };
 
   return {
@@ -158,6 +178,31 @@ export function createFakeRuntime(options?: { initData?: string }): FakeTelegram
     },
     languageCode: DEV_USER.language_code,
     themeParams: FAKE_THEME,
+    get colorScheme() {
+      return state.colorScheme;
+    },
+    setColorScheme: (scheme: ColorScheme) => {
+      state.colorScheme = scheme;
+      for (const handler of [...themeHandlers]) handler();
+    },
+    onThemeChanged: (callback: () => void) => {
+      themeHandlers.add(callback);
+      return () => {
+        themeHandlers.delete(callback);
+      };
+    },
+    setChromeColors: (background: string) => {
+      state.chromeColor = background;
+    },
+    setMainButtonColors: (colors: MainButtonColors) => {
+      state.mainButtonColors = { ...colors };
+    },
+    get chromeColor() {
+      return state.chromeColor;
+    },
+    get mainButtonColors() {
+      return state.mainButtonColors;
+    },
     backButton,
     mainButton,
     isFake: true,
@@ -172,6 +217,24 @@ export function createFakeRuntime(options?: { initData?: string }): FakeTelegram
     },
     notifySuccess: () => {
       state.successNotifications += 1;
+    },
+    notifyError: () => {
+      state.errorNotifications += 1;
+    },
+    impact: () => {
+      state.impacts += 1;
+    },
+    selectionChanged: () => {
+      state.selections += 1;
+    },
+    get errorNotifications() {
+      return state.errorNotifications;
+    },
+    get impacts() {
+      return state.impacts;
+    },
+    get selections() {
+      return state.selections;
     },
     get successNotifications() {
       return state.successNotifications;

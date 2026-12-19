@@ -71,3 +71,34 @@ test("notifySuccess is counted, so the rest timer's haptic can be asserted", () 
 
   expect(runtime.successNotifications).toBe(2);
 });
+
+test("the fake records colours, haptics and scheme changes", () => {
+  const runtime = createFakeRuntime();
+  let themeChanges = 0;
+  const unsubscribe = runtime.onThemeChanged(() => {
+    themeChanges += 1;
+  });
+
+  runtime.setColorScheme("dark");
+  expect(runtime.colorScheme).toBe("dark");
+  expect(themeChanges).toBe(1);
+
+  unsubscribe();
+  runtime.setColorScheme("light");
+  expect(themeChanges).toBe(1);
+
+  expect(runtime.chromeColor).toBeNull();
+  expect(runtime.mainButtonColors).toBeNull();
+  runtime.setChromeColors("#000000");
+  runtime.setMainButtonColors({ background: "#30D158", text: "#000000" });
+  expect(runtime.chromeColor).toBe("#000000");
+  expect(runtime.mainButtonColors).toEqual({ background: "#30D158", text: "#000000" });
+
+  runtime.impact("light");
+  runtime.selectionChanged();
+  runtime.selectionChanged();
+  runtime.notifyError();
+  expect(runtime.impacts).toBe(1);
+  expect(runtime.selections).toBe(2);
+  expect(runtime.errorNotifications).toBe(1);
+});
