@@ -1,6 +1,5 @@
 import { useProgram } from "../api/queries";
-
-const FALLBACK_LABEL = "Workout";
+import { useT } from "../i18n/I18nProvider";
 
 /**
  * The name of a program day, for titling a workout: "Push day".
@@ -10,6 +9,8 @@ const FALLBACK_LABEL = "Workout";
  */
 export function useDayLabel(programId: string | null, dayId: string | null): string {
   const program = useProgram(programId ?? "", { enabled: programId !== null && dayId !== null });
-  if (programId === null || dayId === null) return FALLBACK_LABEL;
-  return program.data?.days.find((day) => day.id === dayId)?.label ?? FALLBACK_LABEL;
+  const { t } = useT();
+  const fallback = t.common.workout;
+  if (programId === null || dayId === null) return fallback;
+  return program.data?.days.find((day) => day.id === dayId)?.label ?? fallback;
 }

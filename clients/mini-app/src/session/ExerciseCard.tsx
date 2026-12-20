@@ -3,6 +3,7 @@ import { Icon } from "../ui/Icon";
 import { SetRow } from "./SetRow";
 import { deriveSetRows, isExerciseComplete, type RowStatus, type SetRow as Row, type WeightUnit } from "./setRows";
 import { restLabel } from "./restLabel";
+import { useT } from "../i18n/I18nProvider";
 
 type SessionExercise = components["schemas"]["SessionExerciseResponse"];
 
@@ -34,6 +35,7 @@ export function ExerciseCard({
   onAddSet,
   onLog,
 }: ExerciseCardProps) {
+  const { t } = useT();
   // Raising the prescribed count is all an extra row needs: the derivation then produces it as a
   // pending working row with the next ordinal, so its row key -- and therefore its idempotency
   // key -- follows the same rule as every other row.
@@ -47,7 +49,7 @@ export function ExerciseCard({
   const target = `${exercise.workingSetCount} × ${exercise.targetRepMin}–${exercise.targetRepMax}`;
   // Displays the prescribed range; the countdown itself runs to the minimum, which marks the
   // earliest reasonable moment for the next set rather than a deadline.
-  const rest = restLabel(exercise.restMinSeconds, exercise.restMaxSeconds);
+  const rest = restLabel(exercise.restMinSeconds, exercise.restMaxSeconds, t);
 
   if (!expanded) {
     const withStatus = rows.map((row) => ({ ...row, status: statusFor(row) }));
@@ -103,11 +105,11 @@ export function ExerciseCard({
         <p className="card__target">
           {target} · {rest}
         </p>
-        {section("Warm-up", warmups)}
-        {section("Working", working)}
+        {section(t.session.warmup, warmups)}
+        {section(t.session.working, working)}
         {readOnly ? null : (
           <button type="button" className="card__add" onClick={onAddSet}>
-            + Add set
+            {t.session.addSet}
           </button>
         )}
       </div>

@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { messageForCode, recoveryForCode } from "./codes";
+import { KNOWN_CODES, messageFor, recoveryForCode } from "./codes";
+import { en } from "../i18n/en";
+import { ru } from "../i18n/ru";
+import { uz } from "../i18n/uz";
+
+const messageForCode = (code: string | null) => messageFor(code, en);
 
 test("maps the codes that drive behaviour rather than only a message", () => {
   expect(recoveryForCode("session.already_in_progress")).toBe("resumeCurrentSession");
@@ -52,5 +57,14 @@ test("every mapped message is prose, not the error code echoed back", () => {
   ]) {
     expect(messageForCode(code), code).not.toMatch(looksLikeACode);
     expect(messageForCode(code), code).toMatch(/\s/);
+  }
+});
+
+test("every code the table knows has its own message in every language", () => {
+  for (const t of [en, ru, uz]) {
+    const generic = t.common.somethingWentWrong;
+    for (const code of KNOWN_CODES) {
+      expect(messageFor(code, t), code).not.toBe(generic);
+    }
   }
 });

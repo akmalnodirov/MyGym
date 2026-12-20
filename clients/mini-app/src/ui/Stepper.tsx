@@ -1,4 +1,5 @@
 import { useTelegram } from "../telegram/TelegramProvider";
+import { useT } from "../i18n/I18nProvider";
 
 interface StepperProps {
   value: number;
@@ -20,6 +21,7 @@ interface StepperProps {
  */
 export function Stepper({ value, step, min, max, label, suffix, onChange }: StepperProps) {
   const telegram = useTelegram();
+  const { t } = useT();
   const places = (String(step).split(".")[1] ?? "").length;
   const clamp = (next: number): number =>
     Number(Math.min(max, Math.max(min, next)).toFixed(places));
@@ -29,7 +31,7 @@ export function Stepper({ value, step, min, max, label, suffix, onChange }: Step
       <button
         type="button"
         className="stepper__button"
-        aria-label={`Decrease ${label}`}
+        aria-label={t.stepper.decrease(label)}
         disabled={value <= min}
         onClick={() => {
           telegram.selectionChanged();
@@ -45,7 +47,7 @@ export function Stepper({ value, step, min, max, label, suffix, onChange }: Step
       <button
         type="button"
         className="stepper__button"
-        aria-label={`Increase ${label}`}
+        aria-label={t.stepper.increase(label)}
         disabled={value >= max}
         onClick={() => {
           telegram.selectionChanged();

@@ -7,6 +7,7 @@ import { ErrorBanner } from "../ui/ErrorBanner";
 import { ListGroup } from "../ui/ListGroup";
 import { ListRow } from "../ui/ListRow";
 import { Skeleton } from "../ui/Skeleton";
+import { useT } from "../i18n/I18nProvider";
 import { describeSession, formatDay, groupByMonth } from "./historyFormat";
 
 type SessionSummary = components["schemas"]["SessionSummaryResponse"];
@@ -14,6 +15,7 @@ type SessionSummary = components["schemas"]["SessionSummaryResponse"];
 const PAGE_SIZE = 20;
 
 export function HistoryScreen({ onOpenSession }: { onOpenSession: (sessionId: string) => void }) {
+  const { t, locale } = useT();
   const [page, setPage] = useState(1);
   // Pages are kept by number so "Load more" appends. Each page is its own query, so the cache
   // keeps them independently and going back to page 1 does not refetch.
@@ -36,7 +38,7 @@ export function HistoryScreen({ onOpenSession }: { onOpenSession: (sessionId: st
 
   const header = (
     <header>
-      <h1 className="large-title">History</h1>
+      <h1 className="large-title">{t.history.title}</h1>
     </header>
   );
 
@@ -44,7 +46,7 @@ export function HistoryScreen({ onOpenSession }: { onOpenSession: (sessionId: st
     return (
       <div className="screen">
         {header}
-        <ErrorBanner message="Could not load your history." onRetry={() => void query.refetch()} />
+        <ErrorBanner message={t.history.loadFailed} onRetry={() => void query.refetch()} />
       </div>
     );
   }
@@ -54,7 +56,7 @@ export function HistoryScreen({ onOpenSession }: { onOpenSession: (sessionId: st
       <div className="screen">
         {header}
         <p className="visually-hidden" role="status">
-          Loading history…
+          {t.history.loading}
         </p>
         <Skeleton rows={5} />
       </div>
@@ -69,22 +71,22 @@ export function HistoryScreen({ onOpenSession }: { onOpenSession: (sessionId: st
       {header}
 
       {sessions.length === 0 ? (
-        <EmptyState title="No workouts yet">
-          <p>Finish a workout and it will show up here.</p>
+        <EmptyState title={t.history.emptyTitle}>
+          <p>{t.history.emptyBody}</p>
         </EmptyState>
       ) : (
         <div className="history">
-          {groupByMonth(sessions).map((group) => (
+          {groupByMonth(sessions, locale).map((group) => (
             <ListGroup key={group.month} header={group.month}>
               {group.sessions.map((session) => (
                 <ListRow
                   key={session.id}
-                  primary={formatDay(session.startedAt)}
-                  secondary={describeSession(session)}
+                  primary={formatDay(session.startedAt, locale)}
+                  secondary={describeSession(session, t)}
                   trailing={
                     session.status === "Completed" ? undefined : (
                       <Badge tone={session.status === "Abandoned" ? "neutral" : "accent"}>
-                        {session.status === "InProgress" ? "In progress" : session.status}
+                        {t.session.status[session.status]}
                       </Badge>
                     )
                   }
@@ -104,7 +106,7 @@ export function HistoryScreen({ onOpenSession }: { onOpenSession: (sessionId: st
           disabled={query.isFetching}
           onClick={() => setPage((n) => n + 1)}
         >
-          {query.isFetching ? "Loading…" : "Load more"}
+          {query.isFetching ? t.history.loadingMore : t.history.loadMore}
         </button>
       )}
     </div>

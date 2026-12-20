@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { components } from "../api/generated";
 import { useProfile } from "../api/queries";
 import { useUpdateProfile } from "../api/mutations";
-import { messageForCode } from "../errors/codes";
+import { messageFor } from "../errors/codes";
+import { useT } from "../i18n/I18nProvider";
 import { useMainButton } from "../telegram/useMainButton";
 import { ErrorBanner } from "../ui/ErrorBanner";
 import { ListGroup } from "../ui/ListGroup";
@@ -49,6 +50,7 @@ const numberOrNull = (value: string): number | null => {
 };
 
 export function ProfileScreen() {
+  const { t } = useT();
   const profile = useProfile();
   const update = useUpdateProfile();
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -98,7 +100,7 @@ export function ProfileScreen() {
   };
 
   useMainButton({
-    text: "Save",
+    text: t.profile.save,
     onClick: onSave,
     visible: isDirty,
     loading: update.isPending,
@@ -106,10 +108,10 @@ export function ProfileScreen() {
 
   const header = (
     <header className="profile__header">
-      <h1 className="large-title">Profile</h1>
+      <h1 className="large-title">{t.profile.title}</h1>
       {showSaved && !isDirty ? (
         <p className="profile__saved" role="status">
-          Saved
+          {t.profile.saved}
         </p>
       ) : null}
     </header>
@@ -119,7 +121,7 @@ export function ProfileScreen() {
     return (
       <div className="screen">
         {header}
-        <ErrorBanner message="Could not load your profile." onRetry={() => void profile.refetch()} />
+        <ErrorBanner message={t.profile.loadFailed} onRetry={() => void profile.refetch()} />
       </div>
     );
   }
@@ -128,7 +130,7 @@ export function ProfileScreen() {
     return (
       <div className="screen">
         {header}
-        <Spinner label="Loading profile" />
+        <Spinner label={t.profile.loading} />
       </div>
     );
   }
@@ -138,26 +140,26 @@ export function ProfileScreen() {
   // The banner sits above the form, out of view once the form is scrolled to the lower fields, so
   // a value the server rejected is also explained next to its own field.
   const fieldError = (code: string): ReactNode =>
-    update.error?.errorCode === code ? <span className="field__error">{messageForCode(code)}</span> : null;
+    update.error?.errorCode === code ? <span className="field__error">{messageFor(code, t)}</span> : null;
 
   return (
     <div className="screen">
       {header}
 
-      {update.error === null ? null : <ErrorBanner message={messageForCode(update.error.errorCode)} />}
+      {update.error === null ? null : <ErrorBanner message={messageFor(update.error.errorCode, t)} />}
 
-      <ListGroup header="Units" footer="The plate increment is the smallest change you can actually load.">
-        <SettingsRow label="Weight unit">
+      <ListGroup header={t.profile.units} footer={t.profile.unitsFooter}>
+        <SettingsRow label={t.profile.weightUnit}>
           <select
             className="settings-row__control settings-row__select"
             value={draft.preferredUnit}
             onChange={(event) => set("preferredUnit", event.target.value as WeightUnit)}
           >
-            <option value="Kilograms">Kilograms</option>
-            <option value="Pounds">Pounds</option>
+            <option value="Kilograms">{t.profile.kilograms}</option>
+            <option value="Pounds">{t.profile.pounds}</option>
           </select>
         </SettingsRow>
-        <SettingsRow label="Plate increment">
+        <SettingsRow label={t.profile.plateIncrement}>
           <input
             className="settings-row__control"
             type="number"
@@ -170,8 +172,8 @@ export function ProfileScreen() {
         </SettingsRow>
       </ListGroup>
 
-      <ListGroup header="Body">
-        <SettingsRow label="Bodyweight">
+      <ListGroup header={t.profile.body}>
+        <SettingsRow label={t.profile.bodyweight}>
           <input
             className="settings-row__control"
             type="number"
@@ -181,7 +183,7 @@ export function ProfileScreen() {
             onChange={(event) => set("bodyweight", event.target.value)}
           />
         </SettingsRow>
-        <SettingsRow label="Birth year" error={fieldError("profile.birth_year_out_of_bounds")}>
+        <SettingsRow label={t.profile.birthYear} error={fieldError("profile.birth_year_out_of_bounds")}>
           <input
             className="settings-row__control"
             type="number"
@@ -194,19 +196,19 @@ export function ProfileScreen() {
         </SettingsRow>
       </ListGroup>
 
-      <ListGroup header="Training">
-        <SettingsRow label="Experience">
+      <ListGroup header={t.profile.training}>
+        <SettingsRow label={t.profile.experience}>
           <select
             className="settings-row__control settings-row__select"
             value={draft.experienceLevel}
             onChange={(event) => set("experienceLevel", event.target.value as ExperienceLevel)}
           >
-            <option value="Beginner">Beginner</option>
-            <option value="Intermediate">Intermediate</option>
-            <option value="Advanced">Advanced</option>
+            <option value="Beginner">{t.profile.experienceLevel.Beginner}</option>
+            <option value="Intermediate">{t.profile.experienceLevel.Intermediate}</option>
+            <option value="Advanced">{t.profile.experienceLevel.Advanced}</option>
           </select>
         </SettingsRow>
-        <SettingsRow label="Training days per week" error={fieldError("profile.available_days_out_of_bounds")}>
+        <SettingsRow label={t.profile.daysPerWeek} error={fieldError("profile.available_days_out_of_bounds")}>
           <input
             className="settings-row__control"
             type="number"
@@ -217,7 +219,7 @@ export function ProfileScreen() {
             onChange={(event) => set("availableDaysPerWeek", event.target.value)}
           />
         </SettingsRow>
-        <SettingsRow label="Minutes per session" error={fieldError("profile.session_minutes_out_of_bounds")}>
+        <SettingsRow label={t.profile.minutesPerSession} error={fieldError("profile.session_minutes_out_of_bounds")}>
           <input
             className="settings-row__control"
             type="number"
@@ -230,8 +232,8 @@ export function ProfileScreen() {
         </SettingsRow>
       </ListGroup>
 
-      <ListGroup header="Region">
-        <SettingsRow label="Time zone" error={fieldError("profile.time_zone_unknown")}>
+      <ListGroup header={t.profile.region}>
+        <SettingsRow label={t.profile.timeZone} error={fieldError("profile.time_zone_unknown")}>
           <input
             className="settings-row__control settings-row__control--wide"
             value={draft.timeZoneId}

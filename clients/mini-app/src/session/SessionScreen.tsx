@@ -3,7 +3,8 @@ import type { components } from "../api/generated";
 import { ApiError } from "../api/ApiError";
 import { useExerciseNames, useProfile, useSession } from "../api/queries";
 import { useCompleteSession, useLogSet } from "../api/mutations";
-import { messageForCode } from "../errors/codes";
+import { messageFor } from "../errors/codes";
+import { useT } from "../i18n/I18nProvider";
 import { useClosingConfirmation } from "../telegram/useClosingConfirmation";
 import { useMainButton } from "../telegram/useMainButton";
 import { useTelegram } from "../telegram/TelegramProvider";
@@ -36,6 +37,7 @@ function elapsed(startedAt: string, endedAt: string | null): string {
 }
 
 export function SessionScreen({ sessionId, onLeave }: { sessionId: string; onLeave: () => void }) {
+  const { t } = useT();
   const session = useSession(sessionId);
   const profile = useProfile();
   const { nameFor } = useExerciseNames();
@@ -59,7 +61,7 @@ export function SessionScreen({ sessionId, onLeave }: { sessionId: string; onLea
   }, [complete, onLeave]);
 
   useMainButton({
-    text: "Finish workout",
+    text: t.session.finish,
     onClick: onComplete,
     visible: live,
     loading: complete.isPending,
@@ -69,9 +71,9 @@ export function SessionScreen({ sessionId, onLeave }: { sessionId: string; onLea
     const error = session.error;
     return (
       <ErrorBanner
-        message={error instanceof ApiError ? messageForCode(error.errorCode) : "Could not load this workout."}
+        message={error instanceof ApiError ? messageFor(error.errorCode, t) : t.session.loadFailed}
         onRetry={onLeave}
-        retryLabel="Back to today"
+        retryLabel={t.common.backToToday}
       />
     );
   }
@@ -79,7 +81,7 @@ export function SessionScreen({ sessionId, onLeave }: { sessionId: string; onLea
   if (!session.isSuccess || !profile.isSuccess) {
     return (
       <div className="screen">
-        <Spinner label="Loading workout" />
+        <Spinner label={t.session.loading} />
       </div>
     );
   }
@@ -156,6 +158,7 @@ function SessionBody({
   onLog,
   onLogged,
 }: SessionBodyProps) {
+  const { t } = useT();
   const statusFor = useCallback(
     (row: SetRow): RowStatus => {
       if (row.status === "logged") {
@@ -197,15 +200,15 @@ function SessionBody({
       <header className="session__header">
         <div className="session__heading">
           <h1 className="title session__title">{title}</h1>
-          {readOnly ? <Badge tone="neutral">{data.status}</Badge> : null}
+          {readOnly ? <Badge tone="neutral">{t.session.status[data.status]}</Badge> : null}
         </div>
         <p className="subhead">
-          {elapsed(data.startedAt, data.completedAt)} · {loggedWorking} of {prescribedWorking} working sets
+          {elapsed(data.startedAt, data.completedAt)} · {t.session.progress(loggedWorking, prescribedWorking)}
         </p>
         <div
           className="session__progress"
           role="progressbar"
-          aria-label="Working sets logged"
+          aria-label={t.session.progressLabel}
           aria-valuemin={0}
           aria-valuemax={prescribedWorking}
           aria-valuenow={loggedWorking}
@@ -218,7 +221,7 @@ function SessionBody({
       </header>
 
       {completeError === null ? null : (
-        <ErrorBanner message={messageForCode(completeError.errorCode)} />
+        <ErrorBanner message={messageFor(completeError.errorCode, t)} />
       )}
 
       <ul className="session__exercises">

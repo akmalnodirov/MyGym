@@ -350,9 +350,9 @@ describe("the History screen", () => {
   test("history groups sessions by month and shows duration", async () => {
     mount(<HistoryScreen onOpenSession={noop} />);
 
-    // The fixture: 20 Nov 2026, 09:00 to 10:12, six working sets. The header is in the device's
-    // locale ("November 2026" in English), so the expected text comes from the same formatter.
-    const november = new Date(2026, 10, 20).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    // The fixture: 20 Nov 2026, 09:00 to 10:12, six working sets. The header follows the app's language
+    // ("November 2026" in English), so the expected text comes from the same formatter.
+    const november = new Date(2026, 10, 20).toLocaleDateString("en", { month: "long", year: "numeric" });
     const month = await screen.findByRole("heading", { name: november });
     const group = month.closest("section");
     expect(group).not.toBeNull();

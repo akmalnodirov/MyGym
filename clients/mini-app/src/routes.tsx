@@ -8,6 +8,8 @@ import {
   type RouteObject,
 } from "react-router";
 import { useBackButton } from "./telegram/useBackButton";
+import { useT } from "./i18n/I18nProvider";
+import type { Messages } from "./i18n/en";
 import { useColorScheme } from "./telegram/useColorScheme";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { TabBar } from "./ui/TabBar";
@@ -21,10 +23,10 @@ import { ProfileScreen } from "./profile/ProfileScreen";
 /** The top-level screens. Each is a tab: no Back button, and switching between them never stacks. */
 export const TAB_ROOTS = ["/", "/history", "/profile"] as const;
 
-const TABS: { path: (typeof TAB_ROOTS)[number]; label: string; icon: IconName }[] = [
-  { path: "/", label: "Today", icon: "today" },
-  { path: "/history", label: "History", icon: "history" },
-  { path: "/profile", label: "Profile", icon: "profile" },
+const TABS: { path: (typeof TAB_ROOTS)[number]; labelKey: keyof Messages["tabs"]; icon: IconName }[] = [
+  { path: "/", labelKey: "today", icon: "today" },
+  { path: "/history", labelKey: "history", icon: "history" },
+  { path: "/profile", labelKey: "profile", icon: "profile" },
 ];
 
 function isTabRoot(pathname: string): boolean {
@@ -41,6 +43,7 @@ function isTabRoot(pathname: string): boolean {
 function Shell() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { t } = useT();
   useColorScheme();
 
   // Whether there is anywhere to go back to comes from the route, not from window.history.
@@ -73,7 +76,8 @@ function Shell() {
       </div>
       {atTabRoot ? (
         <TabBar
-          tabs={TABS}
+          tabs={TABS.map((tab) => ({ path: tab.path, label: t.tabs[tab.labelKey], icon: tab.icon }))}
+          navigationLabel={t.tabs.navigation}
           activePath={location.pathname}
           // replace: tabs are siblings, so moving between them must not build a Back history.
           onSelect={(path) => void navigate(path, { replace: true })}

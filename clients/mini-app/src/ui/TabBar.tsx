@@ -10,13 +10,15 @@ export function TabBar({
   tabs,
   activePath,
   onSelect,
+  navigationLabel,
 }: {
   tabs: Tab[];
+  navigationLabel: string;
   activePath: string;
   onSelect: (path: string) => void;
 }) {
   return (
-    <nav className="tab-bar" aria-label="Main">
+    <nav className="tab-bar" aria-label={navigationLabel}>
       {tabs.map((tab) => {
         const isActive = tab.path === activePath;
         return (

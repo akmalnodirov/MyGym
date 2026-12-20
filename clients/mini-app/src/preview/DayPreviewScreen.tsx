@@ -2,7 +2,8 @@ import { useCallback } from "react";
 import { ApiError } from "../api/ApiError";
 import { useDayPreview, useExerciseNames } from "../api/queries";
 import { useStartSession } from "../api/mutations";
-import { messageForCode, recoveryForCode } from "../errors/codes";
+import { messageFor, recoveryForCode } from "../errors/codes";
+import { useT } from "../i18n/I18nProvider";
 import { useMainButton } from "../telegram/useMainButton";
 import { ErrorBanner } from "../ui/ErrorBanner";
 import { Spinner } from "../ui/Spinner";
@@ -24,6 +25,7 @@ export function DayPreviewScreen({
   onResumeCurrent,
   onLeave,
 }: DayPreviewScreenProps) {
+  const { t } = useT();
   const preview = useDayPreview(programId, dayId);
   const { nameFor } = useExerciseNames();
   const start = useStartSession();
@@ -43,7 +45,7 @@ export function DayPreviewScreen({
   }, [start, programId, dayId, onStarted, onResumeCurrent]);
 
   useMainButton({
-    text: "Start workout",
+    text: t.preview.start,
     onClick: onStart,
     visible: preview.isSuccess,
     loading: start.isPending,
@@ -54,9 +56,9 @@ export function DayPreviewScreen({
     return (
       <div className="screen">
         <ErrorBanner
-          message={error instanceof ApiError ? messageForCode(error.errorCode) : "Could not load this day."}
+          message={error instanceof ApiError ? messageFor(error.errorCode, t) : t.preview.loadFailed}
           onRetry={onLeave}
-          retryLabel="Back to today"
+          retryLabel={t.common.backToToday}
         />
       </div>
     );
@@ -65,14 +67,14 @@ export function DayPreviewScreen({
   if (!preview.isSuccess) {
     return (
       <div className="screen">
-        <Spinner label="Loading day" />
+        <Spinner label={t.preview.loading} />
       </div>
     );
   }
 
   const startError =
     start.error !== null && recoveryForCode(start.error.errorCode) !== "resumeCurrentSession"
-      ? messageForCode(start.error.errorCode)
+      ? messageFor(start.error.errorCode, t)
       : null;
 
   const exercises = preview.data.exercises;
@@ -83,8 +85,7 @@ export function DayPreviewScreen({
       <header className="session__header">
         <h1 className="title">{preview.data.label}</h1>
         <p className="subhead">
-          {exercises.length} exercise{exercises.length === 1 ? "" : "s"} · {workingSets} working set
-          {workingSets === 1 ? "" : "s"}
+          {t.preview.summary(exercises.length, workingSets)}
         </p>
       </header>
 

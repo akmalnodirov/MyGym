@@ -122,7 +122,7 @@ export function useExerciseNames(): {
 } {
   const api = useApi();
   // The app's chosen language, not Telegram's: the names follow the language the user picked.
-  const { locale: lang } = useT();
+  const { locale: lang, t } = useT();
 
   const query = useQuery({
     queryKey: qk.exercises(lang),
@@ -134,7 +134,7 @@ export function useExerciseNames(): {
 
   return {
     // A missing name is cosmetic; a thrown error here would take down the whole workout screen.
-    nameFor: (id: string) => byId.get(id) ?? "Unknown exercise",
+    nameFor: (id: string) => byId.get(id) ?? t.common.unknownExercise,
     isLoading: query.isLoading,
   };
 }
