@@ -20,6 +20,19 @@ public class CatalogSeedTests
     }
 
     [Fact]
+    public void Every_seed_exercise_is_named_in_all_three_languages()
+    {
+        foreach (var exercise in CatalogSeed.Exercises)
+        {
+            var english = exercise.Names.Single(n => n.LanguageCode == "en").Value;
+            exercise.Names.Any(n => n.LanguageCode == "uz").ShouldBeTrue(exercise.Slug);
+            var russian = exercise.Names.SingleOrDefault(n => n.LanguageCode == "ru")?.Value;
+            russian.ShouldNotBeNullOrWhiteSpace(exercise.Slug);
+            russian.ShouldNotBe(english, exercise.Slug);
+        }
+    }
+
+    [Fact]
     public void Every_seeded_exercise_has_an_english_and_an_uzbek_name()
     {
         foreach (var exercise in CatalogSeed.Exercises)
