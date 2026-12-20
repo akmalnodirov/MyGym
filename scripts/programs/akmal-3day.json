@@ -21,7 +21,7 @@
   "name": "3 kunlik muscle-gain",
   "days": [
     {
-      "label": "Dushanba — Upper Body",
+      "label": "Yuqori tana",
       "dayOfWeek": "Monday",
       "prescriptions": [
         {
@@ -112,7 +112,7 @@
       ]
     },
     {
-      "label": "Chorshanba — Legs + Core",
+      "label": "Oyoq + qorin",
       "dayOfWeek": "Wednesday",
       "prescriptions": [
         {
@@ -199,7 +199,7 @@
       ]
     },
     {
-      "label": "Juma — Full Body",
+      "label": "Butun tana",
       "dayOfWeek": "Friday",
       "prescriptions": [
         {

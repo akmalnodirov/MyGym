@@ -1,6 +1,7 @@
 import { http, HttpResponse, type HttpHandler } from "msw";
 import type { components } from "../../src/api/generated";
 import * as fx from "./fixtures";
+import { mockProfile } from "./handlers";
 
 type DayOfWeek = Exclude<components["schemas"]["DayOfWeek"], null>;
 type ProgramDay = components["schemas"]["ProgramDayResponse"];
@@ -101,7 +102,7 @@ export function scenarioHandlers(scenario: string | null): HttpHandler[] {
       openRecentSession();
       return [
         programIs(scheduledWeek),
-        http.get("/api/me", () => HttpResponse.json({ ...fx.profile, preferredUnit: "Pounds", loadingIncrement: 5 })),
+        http.get("/api/me", () => HttpResponse.json({ ...mockProfile(), preferredUnit: "Pounds", loadingIncrement: 5 })),
         http.get("/api/exercises", () =>
           HttpResponse.json(
             fx.exercises.map((exercise, index) => ({

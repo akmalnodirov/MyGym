@@ -56,6 +56,13 @@ never reach the production bundle.
 | `long-names` | Long exercise names, pounds and four-digit weights |
 | `error` | The programs request fails |
 
+#### Language: `&lang=`
+
+Add `lang=uz`, `lang=ru` or `lang=en` to open the mocks in that language, for example
+`/?scenario=today&lang=ru`. It sets both the language stored on the device and the mock profile's
+`appLanguage`, because the server's value wins once the profile loads. Without it, the mock profile is
+English. The Language and Timezone pages are `/profile/language` and `/profile/timezone`.
+
 ### Against a real local API
 
 ```bash

@@ -29,6 +29,16 @@ export function resetProfile(): void {
   mutableProfile = { ...fx.profile };
 }
 
+/** The mock profile as it stands, for scenarios that override parts of it. */
+export function mockProfile(): typeof mutableProfile {
+  return mutableProfile;
+}
+
+/** Dev mocks only: `?lang=` makes the mock server agree with the device, since the server's wins. */
+export function setMockAppLanguage(appLanguage: typeof mutableProfile.appLanguage): void {
+  mutableProfile = { ...mutableProfile, appLanguage };
+}
+
 export const handlers: HttpHandler[] = [
   // ── Authentication ──────────────────────────────────────────────────────
   http.post("/api/auth/telegram", async ({ request }) => {
