@@ -128,6 +128,9 @@ export function useExerciseNames(): {
     queryKey: qk.exercises(lang),
     queryFn: () => api.request<ExerciseSummary[]>(`/exercises?lang=${encodeURIComponent(lang)}`),
     staleTime: Number.POSITIVE_INFINITY,
+    // After a language switch, keep showing the names already loaded until the new language's
+    // arrive: a workout with no signal must never turn into "Unknown exercise".
+    placeholderData: (previous) => previous,
   });
 
   const byId = new Map((query.data ?? []).map((exercise) => [exercise.id, exercise.name]));

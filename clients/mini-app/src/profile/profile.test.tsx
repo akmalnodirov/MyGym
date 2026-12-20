@@ -1,12 +1,14 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
+import type { ReactNode } from "react";
 import { server } from "../../test/msw/server";
-import { IDS, openSession, profile } from "../../test/msw/fixtures";
+import { IDS, exercises, openSession, profile } from "../../test/msw/fixtures";
 import { App } from "../App";
 import { createQueryClient } from "../api/queryClient";
+import { useAppLanguageSaveFailed, useSetAppLanguage } from "../api/mutations";
 import { AuthProvider } from "../auth/AuthProvider";
 import { clearTokens } from "../auth/tokenStore";
 import { I18nProvider, useT } from "../i18n/I18nProvider";
@@ -113,8 +115,15 @@ describe("switching language in the middle of a workout", () => {
     return null;
   }
 
-  test("keeps the session, its logged sets and the running rest timer", async () => {
+  test("keeps the session, its logged sets, the running rest timer and the exercise names", async () => {
     openSession();
+    // No signal in the gym: the names in the new language never arrive.
+    server.use(
+      http.get("/api/exercises", async ({ request }) => {
+        if (new URL(request.url).searchParams.get("lang") === "uz") await delay("infinite");
+        return HttpResponse.json(exercises);
+      }),
+    );
     render(
       <TelegramProvider runtime={runtime}>
         <I18nProvider>
@@ -144,5 +153,42 @@ describe("switching language in the middle of a workout", () => {
     expect(screen.getByText(/^Dam \d:\d\d$/)).toBeInTheDocument();
     expect(screen.getByText(new RegExp(uz.session.progress(1, 6)))).toBeInTheDocument();
     expect(screen.getByTestId(`row-${IDS.benchSessionExerciseId}:Working:0`)).toHaveClass("set-row--logged");
+    // The names already loaded stay until the new language's arrive, never "Unknown exercise".
+    expect(screen.getAllByText("Bench press").length).toBeGreaterThan(0);
+    expect(screen.queryByText(uz.common.unknownExercise)).toBeNull();
+  });
+});
+
+// iOS 15.0–15.3 and Chrome 91 lack Array.prototype.at, and Vite adds no polyfills. Only the hook
+// runs without it here: the test tooling's own selector engine needs .at().
+describe("on a WebView without Array.prototype.at", () => {
+  const originalAt = Object.getOwnPropertyDescriptor(Array.prototype, "at");
+
+  afterEach(() => {
+    if (originalAt !== undefined) Object.defineProperty(Array.prototype, "at", originalAt);
+  });
+
+  test("Profile can still tell that a language save failed", async () => {
+    saveLanguageAnswers(422);
+    const { result } = renderHook(
+      () => ({ save: useSetAppLanguage(), failed: useAppLanguageSaveFailed() }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <TelegramProvider runtime={runtime}>
+            <I18nProvider>
+              <QueryClientProvider client={createQueryClient()}>
+                <AuthProvider>{children}</AuthProvider>
+              </QueryClientProvider>
+            </I18nProvider>
+          </TelegramProvider>
+        ),
+      },
+    );
+    await waitFor(() => expect(result.current.save).toBeDefined());
+
+    Reflect.deleteProperty(Array.prototype, "at");
+    act(() => result.current.save.mutate("Russian"));
+
+    await waitFor(() => expect(result.current.failed).toBe(true));
   });
 });

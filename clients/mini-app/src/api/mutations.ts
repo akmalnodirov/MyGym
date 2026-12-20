@@ -305,5 +305,6 @@ export function useAppLanguageSaveFailed(): boolean {
     filters: { mutationKey: APP_LANGUAGE_MUTATION_KEY },
     select: (mutation) => mutation.state.status,
   });
-  return statuses.at(-1) === "error";
+  // Not .at(-1): iOS 15.0–15.3 and Chrome 91, within TanStack Query's own floor, lack it.
+  return statuses[statuses.length - 1] === "error";
 }

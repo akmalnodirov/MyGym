@@ -224,7 +224,8 @@ and stay half English. The owner chose to rename them in Uzbek:
   - the bundled fallback is used when `Intl.supportedValuesOf` is missing.
 - Server:
   - the endpoint stores the language and returns it in `GET /api/me`;
-  - an invalid value is rejected with `profile.app_language_invalid`;
+  - an invalid value is rejected with 400 at the endpoint (the domain's `profile.app_language_invalid`
+    stays as the defence behind it);
   - `PATCH /api/me` does not change the language;
   - an existing user without a stored language reads as Uzbek after the migration;
   - the seeder adds Russian names to existing exercises without touching existing ones, and is
