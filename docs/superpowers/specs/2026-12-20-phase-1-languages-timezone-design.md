@@ -132,8 +132,10 @@ profile loads, the server's value wins and is written to `localStorage`.
   - New `PUT /api/me/app-language` with body `{ "appLanguage": "Russian" }` returns `200` with the
     full `ProfileResponse`.
     - It is a `PUT` because it replaces the one value (`HTTP-03`), which also makes it idempotent.
-    - An unknown value is a `400` with a validation error code, `profile.app_language_invalid`,
-      in the existing ProblemDetails shape.
+    - An out-of-range number is rejected with `profile.app_language_invalid` in the existing
+      ProblemDetails shape. It is `422`, the API's status for a domain validation error, as for
+      `profile.birth_year_out_of_bounds`. An unknown name such as `"French"` fails JSON binding,
+      exactly as an unknown `preferredUnit` does today.
     - It declares `401`, like the rest of `/api/me`, and a small request size limit, like
       `PATCH /api/me`.
   - The existing `languageCode` (Telegram's) is unchanged. It is a different concept: what Telegram
@@ -222,7 +224,7 @@ and stay half English. The owner chose to rename them in Uzbek:
   - the bundled fallback is used when `Intl.supportedValuesOf` is missing.
 - Server:
   - the endpoint stores the language and returns it in `GET /api/me`;
-  - an invalid value gives `400 profile.app_language_invalid`;
+  - an invalid value is rejected with `profile.app_language_invalid`;
   - `PATCH /api/me` does not change the language;
   - an existing user without a stored language reads as Uzbek after the migration;
   - the seeder adds Russian names to existing exercises without touching existing ones, and is
