@@ -1,7 +1,8 @@
 # MyGym — handoff
 
-**State as of 2026-12-19:** the Mini App redesign is built and reviewed but not deployed; see
-[below](#the-mini-app-redesign-2026-12-19-built-not-deployed). The rest is as of 2026-12-08.
+**State as of 2026-12-20:** the Mini App redesign is approved by the owner and deployed (`edbefe6`);
+the owner's check in Telegram is pending. See
+[below](#the-mini-app-redesign-2026-12-19-deployed-2026-12-20). The rest is as of 2026-12-08.
 Sub-project 1 (the backend workout logger) and sub-project 2 (the Telegram Mini App client) are
 implemented, and both have now met real infrastructure:
 
@@ -28,7 +29,7 @@ This document records what is verified, what is not, and what to do next.
 | **Mini App, passing** | **260 tests**, typecheck clean, production build clean (2026-12-19, after the redesign) |
 | **Local stack** | `docker compose up --build` runs PostgreSQL, the API and Caddy. Both images and the Caddyfile have run, and the critical path passed a smoke test through Caddy on one origin |
 | **CI** | **Green for the first time.** All three jobs passed: 315/315 tests on `ubuntu-latest`, both Docker image builds, and the Caddyfile validation |
-| **Deployed** | On the owner's server, behind its nginx, with the program seeded; see [the deployment](#deployment-on-the-owners-server). Switched over on 2026-12-10: the webhook and the menu button point at the server, and the owner opened the app from Telegram on Android against it. The development machine's stack is stopped. Runs `f8b4288`; see [what runs](#deployment-on-the-owners-server) |
+| **Deployed** | On the owner's server, behind its nginx, with the program seeded; see [the deployment](#deployment-on-the-owners-server). Switched over on 2026-12-10: the webhook and the menu button point at the server, and the owner opened the app from Telegram on Android against it. The development machine's stack is stopped. Runs `edbefe6` (the redesign, 2026-12-20); see [what runs](#deployment-on-the-owners-server) |
 | **Real device** | **In progress.** The owner has opened the app and browsed the program on Android. Three defects found and fixed: [the webhook rejected every real `/start`](#the-device-pass-the-webhook-rejected-every-real-start), [profile saves failed without saying why](#the-device-pass-profile-saves-failed-without-saying-why), and [a browser visit said only "Something went wrong"](#the-device-pass-a-browser-visit-said-only-something-went-wrong). The walk through a whole workout is pending |
 
 Verified on the development machine (Windows 11, .NET SDK 10.0.301, Node 24.18, Docker 29.5.3 with
@@ -39,7 +40,7 @@ EF Core's InMemory provider is deliberately **not** used anywhere, because it ig
 indexes the integration tests exist to prove. A green suite built on it would be worse than no
 suite.
 
-## The Mini App redesign (2026-12-19): built, not deployed
+## The Mini App redesign (2026-12-19): deployed 2026-12-20
 
 The Apple-like redesign ([spec](specs/2026-12-17-mini-app-redesign-design.md),
 [plan](plans/2026-12-18-mini-app-redesign.md)) is implemented on `main`, commits `bcdcdc2..93a7443`.
@@ -68,19 +69,20 @@ What it is:
 **Not verified: it has not run inside a Telegram client.** Everything above comes from jsdom and
 desktop-browser screenshots.
 
-**Next, in order. Each step is the owner's to approve.**
-1. The owner approves the screenshots. One open design question: the weight unit is a styled
-   dropdown rather than the spec's two-segment control.
-2. Optionally, a device check through a tunnel (asking first). On one iOS and one Android Telegram,
-   check:
+**Release.**
+- 2026-12-20: the owner approved the screenshots, which show the weight unit as a styled dropdown,
+  so it stays a dropdown rather than the spec's two-segment control.
+- 2026-12-20: deployed as `edbefe6`, web image only (see [what runs](#deployment-on-the-owners-server)).
+  The owner chose to skip the tunnel device check.
+
+**Next.**
+1. The owner checks it in Telegram. On iOS and Android, worth checking:
    - a theme switch mid-workout;
    - the header and bottom-bar tint;
    - the tab bar clearing the home indicator;
    - log a set, then Finish, which should land on "Done for today";
    - a profile save.
-3. Deploy the **web image only**, per [Updating](#deployment-on-the-owners-server): re-tag the
-   running API image with the new commit on the server. Then the owner checks it in Telegram, and
-   "What runs" is updated.
+2. Then project 2: the Programs tab, with its own brainstorm.
 
 **Behaviour changes to know about.**
 - History and Profile are tab roots, so they have no Telegram Back button, and Android's hardware
@@ -430,13 +432,18 @@ spare memory, and other apps need it.
 - Re-tag the running API image with the new commit on the server
   (`docker tag mygym-api:<old> mygym-api:<new>`) before setting `IMAGE_TAG`.
 
-**What runs** (2026-12-10):
+**What runs** (2026-12-20):
 
-- `IMAGE_TAG=f8b4288`.
-- The API image is the `ac5b754` build re-tagged, on .NET 10.0.12. A fresh build would bring 10.0.16
-  (follow-up 15).
-- Both `ac5b754` images stay loaded for a rollback: set `IMAGE_TAG=ac5b754`, then run
-  `docker compose up -d --no-build`.
+- `IMAGE_TAG=edbefe6`. The web image is the redesign, built on the development machine.
+- The API image is the `ac5b754` build re-tagged (as `f8b4288`, then `edbefe6`), on .NET 10.0.12; a fresh build
+  would bring 10.0.16 (follow-up 15). Its log shows `libgssapi_krb5.so.2: cannot open shared object file` at start. It predates the
+  redesign (same image), and the app serves normally; it looks like Npgsql probing for Kerberos,
+  which this setup does not use.
+- The `f8b4288` images stay loaded for a rollback to the pre-redesign app: set
+  `IMAGE_TAG=f8b4288`, then run `docker compose up -d --no-build`.
+- The server's disk is 99% full (about 480 MB free, 2026-12-20). That is the shared host, not
+  MyGym alone; the old `ac5b754` and `71531a2` web images could be removed to free a little.
+- The `ac5b754` images are also still loaded (`IMAGE_TAG=ac5b754`).
 
 **The webhook.** It is registered from the server, so its secret never leaves it:
 
