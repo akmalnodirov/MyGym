@@ -83,6 +83,20 @@ public sealed partial class Exercise : AggregateRoot<ExerciseId>
         CreateInternal(slug, movementPattern, primaryMuscles, secondaryMuscles, equipment,
             names, [], ownerUserId);
 
+    /// <summary>
+    /// Adds a name in a language the exercise has no name for yet. An existing name is never
+    /// replaced, so a backfill can run on every startup without undoing a later correction.
+    /// </summary>
+    public bool AddMissingName(ExerciseName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        if (_names.Any(n => n.LanguageCode == name.LanguageCode))
+            return false;
+
+        _names.Add(name);
+        return true;
+    }
+
     public string NameFor(string languageCode)
     {
         var code = languageCode?.Trim().ToLowerInvariant() ?? FallbackLanguage;
