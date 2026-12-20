@@ -18,6 +18,7 @@ public sealed class AppUser : AggregateRoot<UserId>
         Username = username;
         LanguageCode = languageCode;
         Profile = AthleteProfile.Default;
+        AppLanguage = AppLanguage.Uzbek;
         CreatedAt = createdAt;
         LastSeenAt = createdAt;
     }
@@ -27,6 +28,7 @@ public sealed class AppUser : AggregateRoot<UserId>
     public string? Username { get; private set; }
     public string? LanguageCode { get; private set; }
     public AthleteProfile Profile { get; private set; }
+    public AppLanguage AppLanguage { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset LastSeenAt { get; private set; }
 
@@ -54,6 +56,15 @@ public sealed class AppUser : AggregateRoot<UserId>
     public Result UpdateProfile(AthleteProfile profile)
     {
         Profile = profile;
+        return Result.Success();
+    }
+
+    public Result ChangeAppLanguage(AppLanguage language)
+    {
+        if (!Enum.IsDefined(language))
+            return Result.Failure(new Error(IdentityErrors.AppLanguageInvalid, "Unknown app language."));
+
+        AppLanguage = language;
         return Result.Success();
     }
 

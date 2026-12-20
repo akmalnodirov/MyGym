@@ -12,6 +12,7 @@ public static class IdentityErrors
     public const string TimeZoneUnknown = "profile.time_zone_unknown";
     public const string WeightUnitInvalid = "profile.weight_unit_invalid";
     public const string ExperienceLevelInvalid = "profile.experience_level_invalid";
+    public const string AppLanguageInvalid = "profile.app_language_invalid";
 
     // RULING R26 precedent: points at the single definition in the published contract (Domain
     // already references Contracts) instead of redeclaring the literal, so Domain and
