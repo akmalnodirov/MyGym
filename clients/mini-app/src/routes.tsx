@@ -20,6 +20,7 @@ import { SessionScreen } from "./session/SessionScreen";
 import { HistoryScreen } from "./history/HistoryScreen";
 import { ProfileScreen } from "./profile/ProfileScreen";
 import { LanguageScreen } from "./profile/LanguageScreen";
+import { TimezoneScreen } from "./profile/TimezoneScreen";
 
 /** The top-level screens. Each is a tab: no Back button, and switching between them never stacks. */
 export const TAB_ROOTS = ["/", "/history", "/profile"] as const;
@@ -32,6 +33,11 @@ const TABS: { path: (typeof TAB_ROOTS)[number]; labelKey: keyof Messages["tabs"]
 
 function isTabRoot(pathname: string): boolean {
   return (TAB_ROOTS as readonly string[]).includes(pathname);
+}
+
+// Where Back goes when there is no history: Profile's settings pages belong to Profile.
+function parentOf(pathname: string): string {
+  return pathname.startsWith("/profile/") ? "/profile" : "/";
 }
 
 /**
@@ -55,7 +61,8 @@ function Shell() {
   const atTabRoot = isTabRoot(location.pathname);
 
   // Counts in-app navigations so going back can use history when there is history, and fall back
-  // to Today when the app was opened directly on a child route.
+  // to the parent (Today, or Profile for its settings pages) when the app was opened directly on a
+  // child route.
   const visits = useRef(0);
   useEffect(() => {
     visits.current += 1;
@@ -63,7 +70,8 @@ function Shell() {
 
   useBackButton({
     canGoBack: !atTabRoot,
-    onBack: () => void (visits.current > 1 ? navigate(-1) : navigate("/", { replace: true })),
+    onBack: () =>
+      void (visits.current > 1 ? navigate(-1) : navigate(parentOf(location.pathname), { replace: true })),
   });
 
   return (
@@ -135,17 +143,30 @@ function HistoryRoute() {
 
 function ProfileRoute() {
   const navigate = useNavigate();
-  return <ProfileScreen onOpenLanguage={() => void navigate("/profile/language")} />;
+  return (
+    <ProfileScreen
+      onOpenLanguage={() => void navigate("/profile/language")}
+      onOpenTimezone={() => void navigate("/profile/timezone")}
+    />
+  );
+}
+
+/**
+ * Back to the Profile underneath a settings page. A page opened directly ("default" marks the
+ * first history entry) has nothing underneath, so it goes to Profile instead of leaving the app.
+ */
+function useBackToProfile(): () => void {
+  const navigate = useNavigate();
+  const location = useLocation();
+  return () => void (location.key === "default" ? navigate("/profile", { replace: true }) : navigate(-1));
 }
 
 function LanguageRoute() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  // Back to the Profile underneath; a page opened directly ("default" is the first entry) has
-  // nothing underneath, so it goes to Profile instead of leaving the app.
-  const goBack = () =>
-    void (location.key === "default" ? navigate("/profile", { replace: true }) : navigate(-1));
-  return <LanguageScreen onChosen={goBack} />;
+  return <LanguageScreen onChosen={useBackToProfile()} />;
+}
+
+function TimezoneRoute() {
+  return <TimezoneScreen onChosen={useBackToProfile()} />;
 }
 
 export const routes: RouteObject[] = [
@@ -159,6 +180,7 @@ export const routes: RouteObject[] = [
       { path: "history", element: <HistoryRoute /> },
       { path: "profile", element: <ProfileRoute /> },
       { path: "profile/language", element: <LanguageRoute /> },
+      { path: "profile/timezone", element: <TimezoneRoute /> },
       // Telegram can open the Mini App on a start-parameter path we do not serve; land on Today
       // rather than on nothing.
       { path: "*", element: <Navigate to="/" replace /> },

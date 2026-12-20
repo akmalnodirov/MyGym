@@ -12,6 +12,7 @@ import { ListRow } from "../ui/ListRow";
 import { Spinner } from "../ui/Spinner";
 import { useProfileDraft } from "./ProfileDraftProvider";
 import { toDraft, type Draft } from "./profileDraft";
+import { zoneLabel } from "./timeZoneOptions";
 import { SettingsRow } from "./SettingsRow";
 
 type WeightUnit = components["schemas"]["WeightUnit"];
@@ -27,7 +28,13 @@ const numberOrNull = (value: string): number | null => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-export function ProfileScreen({ onOpenLanguage }: { onOpenLanguage: () => void }) {
+export function ProfileScreen({
+  onOpenLanguage,
+  onOpenTimezone,
+}: {
+  onOpenLanguage: () => void;
+  onOpenTimezone: () => void;
+}) {
   const { t, locale } = useT();
   const profile = useProfile();
   const update = useUpdateProfile();
@@ -132,6 +139,12 @@ export function ProfileScreen({ onOpenLanguage }: { onOpenLanguage: () => void }
           onClick={onOpenLanguage}
           chevron
         />
+        <ListRow
+          primary={t.profile.timeZone}
+          trailing={zoneLabel(draft.timeZoneId)}
+          onClick={onOpenTimezone}
+          chevron
+        />
       </ListGroup>
 
       <ListGroup header={t.profile.units} footer={t.profile.unitsFooter}>
@@ -214,16 +227,6 @@ export function ProfileScreen({ onOpenLanguage }: { onOpenLanguage: () => void }
             max="240"
             value={draft.sessionMinutes}
             onChange={(event) => set("sessionMinutes", event.target.value)}
-          />
-        </SettingsRow>
-      </ListGroup>
-
-      <ListGroup header={t.profile.region}>
-        <SettingsRow label={t.profile.timeZone} error={fieldError("profile.time_zone_unknown")}>
-          <input
-            className="settings-row__control settings-row__control--wide"
-            value={draft.timeZoneId}
-            onChange={(event) => set("timeZoneId", event.target.value)}
           />
         </SettingsRow>
       </ListGroup>

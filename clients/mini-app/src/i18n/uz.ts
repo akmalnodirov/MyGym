@@ -138,7 +138,12 @@ export const uz: Messages = {
     daysPerWeek: "Haftada mashg'ulot kunlari",
     minutesPerSession: "Bir mashg'ulot, daqiqa",
     timeZone: "Vaqt mintaqasi",
-    region: "Hudud",
+  },
+  timezone: {
+    search: "Qidirish",
+    suggested: "Tavsiya",
+    all: "Barcha vaqt mintaqalari",
+    noMatches: "Qidiruvga mos vaqt mintaqasi topilmadi.",
   },
   errors: {
     "session.already_in_progress": "Sizda allaqachon ochiq mashg'ulot bor.",

@@ -146,7 +146,12 @@ export const ru: Messages = {
     daysPerWeek: "Тренировочных дней в неделю",
     minutesPerSession: "Минут на тренировку",
     timeZone: "Часовой пояс",
-    region: "Регион",
+  },
+  timezone: {
+    search: "Поиск",
+    suggested: "Рекомендуем",
+    all: "Все часовые пояса",
+    noMatches: "Ничего не найдено.",
   },
   errors: {
     "session.already_in_progress": "У вас уже есть открытая тренировка.",

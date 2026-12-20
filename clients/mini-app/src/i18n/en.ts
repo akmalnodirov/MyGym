@@ -145,7 +145,12 @@ export const en = {
     daysPerWeek: "Training days per week",
     minutesPerSession: "Minutes per session",
     timeZone: "Time zone",
-    region: "Region",
+  },
+  timezone: {
+    search: "Search",
+    suggested: "Suggested",
+    all: "All timezones",
+    noMatches: "No timezone matches your search.",
   },
   errors: {
     "session.already_in_progress": "You already have a workout open.",
