@@ -16,7 +16,7 @@ import { isUnsynced, markSynced, readStoredLocale } from "./languageStore";
 export function useLanguageSync(): void {
   const profile = useProfile();
   const { locale, setLocale } = useT();
-  const save = useSetAppLanguage();
+  const save = useSetAppLanguage({ onSaved: markSyncedIfCurrent });
   const reconciled = useRef(false);
 
   useEffect(() => {
@@ -24,7 +24,7 @@ export function useLanguageSync(): void {
     reconciled.current = true;
 
     if (isUnsynced()) {
-      save.mutate(toAppLanguage(locale), { onSuccess: (_, sent) => markSyncedIfCurrent(sent) });
+      save.mutate(toAppLanguage(locale));
       return;
     }
     setLocale(toLocale(profile.data.appLanguage), { unsynced: false });
@@ -40,13 +40,13 @@ export function LanguageSync(): null {
 /** What the Language page calls: switch now, then save; a failed save leaves the choice unsynced. */
 export function useChooseLanguage(): { choose: (locale: Locale) => void; error: ApiError | null } {
   const { setLocale } = useT();
-  const save = useSetAppLanguage();
+  const save = useSetAppLanguage({ onSaved: markSyncedIfCurrent });
   const { mutate } = save;
 
   const choose = useCallback(
     (next: Locale) => {
       setLocale(next, { unsynced: true });
-      mutate(toAppLanguage(next), { onSuccess: (_, sent) => markSyncedIfCurrent(sent) });
+      mutate(toAppLanguage(next));
     },
     [setLocale, mutate],
   );

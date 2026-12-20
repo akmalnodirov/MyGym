@@ -19,6 +19,7 @@ import { DayPreviewScreen } from "./preview/DayPreviewScreen";
 import { SessionScreen } from "./session/SessionScreen";
 import { HistoryScreen } from "./history/HistoryScreen";
 import { ProfileScreen } from "./profile/ProfileScreen";
+import { LanguageScreen } from "./profile/LanguageScreen";
 
 /** The top-level screens. Each is a tab: no Back button, and switching between them never stacks. */
 export const TAB_ROOTS = ["/", "/history", "/profile"] as const;
@@ -133,7 +134,18 @@ function HistoryRoute() {
 }
 
 function ProfileRoute() {
-  return <ProfileScreen />;
+  const navigate = useNavigate();
+  return <ProfileScreen onOpenLanguage={() => void navigate("/profile/language")} />;
+}
+
+function LanguageRoute() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  // Back to the Profile underneath; a page opened directly ("default" is the first entry) has
+  // nothing underneath, so it goes to Profile instead of leaving the app.
+  const goBack = () =>
+    void (location.key === "default" ? navigate("/profile", { replace: true }) : navigate(-1));
+  return <LanguageScreen onChosen={goBack} />;
 }
 
 export const routes: RouteObject[] = [
@@ -146,6 +158,7 @@ export const routes: RouteObject[] = [
       { path: "sessions/:sessionId", element: <SessionRoute /> },
       { path: "history", element: <HistoryRoute /> },
       { path: "profile", element: <ProfileRoute /> },
+      { path: "profile/language", element: <LanguageRoute /> },
       // Telegram can open the Mini App on a start-parameter path we do not serve; land on Today
       // rather than on nothing.
       { path: "*", element: <Navigate to="/" replace /> },

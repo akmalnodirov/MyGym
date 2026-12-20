@@ -129,6 +129,7 @@ export const en = {
     loading: "Loading profile",
     settings: "Settings",
     language: "Language",
+    languageNotSaved: "Your language is set on this phone but could not be saved. It will be saved next time.",
     units: "Units",
     unitsFooter: "The plate increment is the smallest change you can actually load.",
     weightUnit: "Weight unit",

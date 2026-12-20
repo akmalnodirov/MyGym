@@ -122,6 +122,7 @@ export const uz: Messages = {
     loading: "Profil yuklanmoqda",
     settings: "Sozlamalar",
     language: "Til",
+    languageNotSaved: "Til bu telefonda o'rnatildi, lekin saqlab bo'lmadi. Keyingi safar saqlanadi.",
     units: "O'lchov birliklari",
     unitsFooter: "Disk qadami — siz haqiqatda qo'sha oladigan eng kichik vazn.",
     weightUnit: "Vazn birligi",

@@ -18,6 +18,7 @@ import { TodayScreen } from "./today/TodayScreen";
 import { DayPreviewScreen } from "./preview/DayPreviewScreen";
 import { HistoryScreen } from "./history/HistoryScreen";
 import { ProfileScreen } from "./profile/ProfileScreen";
+import { ProfileDraftProvider } from "./profile/ProfileDraftProvider";
 
 let runtime: FakeTelegramRuntime;
 
@@ -33,7 +34,9 @@ function mount(children: ReactNode) {
       <QueryClientProvider client={createQueryClient()}>
         <AuthProvider>
           <RestTimerProvider>
-            <PendingSetIdsProvider>{children}</PendingSetIdsProvider>
+            <PendingSetIdsProvider>
+              <ProfileDraftProvider>{children}</ProfileDraftProvider>
+            </PendingSetIdsProvider>
           </RestTimerProvider>
         </AuthProvider>
       </QueryClientProvider>
@@ -399,7 +402,7 @@ describe("the History screen", () => {
 
 describe("the Profile screen", () => {
   test("shows the current unit, increment and bodyweight", async () => {
-    mount(<ProfileScreen />);
+    mount(<ProfileScreen onOpenLanguage={noop} />);
 
     expect(await screen.findByDisplayValue("Kilograms")).toBeInTheDocument();
     expect(screen.getByDisplayValue("2.5")).toBeInTheDocument();
@@ -414,7 +417,7 @@ describe("the Profile screen", () => {
         return HttpResponse.json(profile);
       }),
     );
-    mount(<ProfileScreen />);
+    mount(<ProfileScreen onOpenLanguage={noop} />);
     // Save is offered only once something changed, so change one field.
     const bodyweight = await screen.findByDisplayValue("74");
     await userEvent.clear(bodyweight);
@@ -444,7 +447,7 @@ describe("the Profile screen", () => {
       }),
     );
 
-    mount(<ProfileScreen />);
+    mount(<ProfileScreen onOpenLanguage={noop} />);
     await screen.findByDisplayValue("Kilograms");
 
     await userEvent.selectOptions(screen.getByRole("combobox", { name: /Weight unit/ }), "Pounds");
@@ -454,7 +457,7 @@ describe("the Profile screen", () => {
   });
 
   test("a rejected time zone is shown against the field, not only as a banner", async () => {
-    mount(<ProfileScreen />);
+    mount(<ProfileScreen onOpenLanguage={noop} />);
     const field = await screen.findByDisplayValue("Asia/Tashkent");
 
     await userEvent.clear(field);
@@ -467,7 +470,7 @@ describe("the Profile screen", () => {
   });
 
   test("Save appears only once something changed", async () => {
-    mount(<ProfileScreen />);
+    mount(<ProfileScreen onOpenLanguage={noop} />);
     await screen.findByDisplayValue("Kilograms");
 
     expect(runtime.mainButton.visible).toBe(false);
@@ -479,7 +482,7 @@ describe("the Profile screen", () => {
   });
 
   test("changing a field back hides Save again", async () => {
-    mount(<ProfileScreen />);
+    mount(<ProfileScreen onOpenLanguage={noop} />);
     const bodyweight = await screen.findByDisplayValue("74");
 
     await userEvent.clear(bodyweight);
@@ -493,7 +496,7 @@ describe("the Profile screen", () => {
 
   test("saving stays on Profile and confirms with Saved", async () => {
     server.use(http.patch("/api/me", () => HttpResponse.json({ ...profile, bodyweight: 76.5 })));
-    mount(<ProfileScreen />);
+    mount(<ProfileScreen onOpenLanguage={noop} />);
     const bodyweight = await screen.findByDisplayValue("74");
 
     await userEvent.clear(bodyweight);
@@ -535,7 +538,7 @@ describe("the Profile screen", () => {
       ),
     );
 
-    mount(<ProfileScreen />);
+    mount(<ProfileScreen onOpenLanguage={noop} />);
     await screen.findByDisplayValue("Kilograms");
     const field = screen.getByRole("spinbutton", { name: label });
 

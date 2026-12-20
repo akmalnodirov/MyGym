@@ -5,6 +5,7 @@ import { createQueryClient } from "./api/queryClient";
 import { AuthProvider } from "./auth/AuthProvider";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { LanguageSync } from "./i18n/useLanguageSync";
+import { ProfileDraftProvider } from "./profile/ProfileDraftProvider";
 import { PendingSetIdsProvider } from "./session/PendingSetIdsProvider";
 import { RestTimerProvider } from "./session/RestTimerProvider";
 import { TelegramProvider } from "./telegram/TelegramProvider";
@@ -22,6 +23,8 @@ import { routes } from "./routes";
  *     last used on this device. `LanguageSync`, inside sign-in, then reconciles it with the server.
  *   - `PendingSetIdsProvider` also sits above the router, so a row's idempotency key survives a
  *     remount. An id lost mid-flight would let a re-tap create a duplicate set.
+ *   - `ProfileDraftProvider` sits above the router too, so unsaved Profile edits survive the
+ *     Language and Timezone pages and a switch to another tab.
  *
  * `initialEntries` exists for tests, which need a memory router rather than the browser's history.
  */
@@ -49,7 +52,9 @@ export function App({
             <LanguageSync />
             <RestTimerProvider>
               <PendingSetIdsProvider>
-                <RouterProvider router={router} />
+                <ProfileDraftProvider>
+                  <RouterProvider router={router} />
+                </ProfileDraftProvider>
               </PendingSetIdsProvider>
             </RestTimerProvider>
           </AuthProvider>

@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient, type UseMutationResult } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQueryClient, type UseMutationResult } from "@tanstack/react-query";
 import type { components } from "./generated";
 import { ApiError } from "./ApiError";
 import { useApi } from "../auth/AuthProvider";
@@ -272,16 +272,38 @@ export function useUpdateProfile(): UseMutationResult<Profile, ApiError, UpdateP
   });
 }
 
-/** PUT /api/me/app-language: saves the language apart from the profile, which waits for Save. */
-export function useSetAppLanguage(): UseMutationResult<Profile, ApiError, AppLanguage> {
+const APP_LANGUAGE_MUTATION_KEY = ["me", "app-language"] as const;
+
+/**
+ * PUT /api/me/app-language: saves the language apart from the profile, which waits for Save.
+ *
+ * `onSaved` is a mutation option, not a `mutate()` callback, because the Language page goes back
+ * at once: TanStack Query skips `mutate()` callbacks after their component unmounts, and the
+ * device must still learn that the save landed.
+ */
+export function useSetAppLanguage(options?: {
+  onSaved?: (sent: AppLanguage) => void;
+}): UseMutationResult<Profile, ApiError, AppLanguage> {
   const api = useApi();
   const queryClient = useQueryClient();
+  const onSaved = options?.onSaved;
 
   return useMutation<Profile, ApiError, AppLanguage>({
+    mutationKey: APP_LANGUAGE_MUTATION_KEY,
     mutationFn: (appLanguage) =>
       api.request<Profile>("/me/app-language", { method: "PUT", json: { appLanguage } }),
-    onSuccess: (profile) => {
+    onSuccess: (profile, sent) => {
       queryClient.setQueryData(qk.profile(), profile);
+      onSaved?.(sent);
     },
   });
+}
+
+/** Whether the latest language save failed, wherever it was started (the Language page, launch). */
+export function useAppLanguageSaveFailed(): boolean {
+  const statuses = useMutationState({
+    filters: { mutationKey: APP_LANGUAGE_MUTATION_KEY },
+    select: (mutation) => mutation.state.status,
+  });
+  return statuses.at(-1) === "error";
 }

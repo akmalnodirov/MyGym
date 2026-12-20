@@ -1,43 +1,21 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { components } from "../api/generated";
 import { useProfile } from "../api/queries";
-import { useUpdateProfile } from "../api/mutations";
+import { useAppLanguageSaveFailed, useUpdateProfile } from "../api/mutations";
 import { messageFor } from "../errors/codes";
 import { useT } from "../i18n/I18nProvider";
+import { LANGUAGE_NAMES } from "../i18n/languages";
 import { useMainButton } from "../telegram/useMainButton";
 import { ErrorBanner } from "../ui/ErrorBanner";
 import { ListGroup } from "../ui/ListGroup";
+import { ListRow } from "../ui/ListRow";
 import { Spinner } from "../ui/Spinner";
+import { useProfileDraft } from "./ProfileDraftProvider";
+import { toDraft, type Draft } from "./profileDraft";
 import { SettingsRow } from "./SettingsRow";
 
-type Profile = components["schemas"]["ProfileResponse"];
 type WeightUnit = components["schemas"]["WeightUnit"];
 type ExperienceLevel = components["schemas"]["ExperienceLevel"];
-
-interface Draft {
-  birthYear: string;
-  bodyweight: string;
-  preferredUnit: WeightUnit;
-  loadingIncrement: string;
-  experienceLevel: ExperienceLevel;
-  availableDaysPerWeek: string;
-  sessionMinutes: string;
-  timeZoneId: string;
-}
-
-function toDraft(profile: Profile): Draft {
-  return {
-    birthYear: profile.birthYear === null ? "" : String(profile.birthYear),
-    bodyweight: profile.bodyweight === null ? "" : String(profile.bodyweight),
-    preferredUnit: profile.preferredUnit,
-    loadingIncrement: String(profile.loadingIncrement),
-    experienceLevel: profile.experienceLevel,
-    availableDaysPerWeek:
-      profile.availableDaysPerWeek === null ? "" : String(profile.availableDaysPerWeek),
-    sessionMinutes: profile.sessionMinutes === null ? "" : String(profile.sessionMinutes),
-    timeZoneId: profile.timeZoneId,
-  };
-}
 
 // Long enough to read, short enough not to linger over the next edit.
 const SAVED_NOTICE_MS = 2_000;
@@ -49,17 +27,14 @@ const numberOrNull = (value: string): number | null => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-export function ProfileScreen() {
-  const { t } = useT();
+export function ProfileScreen({ onOpenLanguage }: { onOpenLanguage: () => void }) {
+  const { t, locale } = useT();
   const profile = useProfile();
   const update = useUpdateProfile();
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const languageSaveFailed = useAppLanguageSaveFailed();
+  const { draft, setDraft, reset } = useProfileDraft();
   const [showSaved, setShowSaved] = useState(false);
   const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    if (profile.data !== undefined && draft === null) setDraft(toDraft(profile.data));
-  }, [profile.data, draft]);
 
   useEffect(
     () => () => {
@@ -89,8 +64,8 @@ export function ProfileScreen() {
       },
       {
         // Profile is a tab, so a save confirms in place rather than leaving.
-        onSuccess: (saved) => {
-          setDraft(toDraft(saved));
+        onSuccess: () => {
+          reset();
           setShowSaved(true);
           if (savedTimer.current !== null) clearTimeout(savedTimer.current);
           savedTimer.current = setTimeout(() => setShowSaved(false), SAVED_NOTICE_MS);
@@ -135,7 +110,8 @@ export function ProfileScreen() {
     );
   }
 
-  const set = <K extends keyof Draft>(key: K, value: Draft[K]): void => setDraft({ ...draft, [key]: value });
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]): void =>
+    setDraft((current) => ({ ...current, [key]: value }));
 
   // The banner sits above the form, out of view once the form is scrolled to the lower fields, so
   // a value the server rejected is also explained next to its own field.
@@ -147,6 +123,16 @@ export function ProfileScreen() {
       {header}
 
       {update.error === null ? null : <ErrorBanner message={messageFor(update.error.errorCode, t)} />}
+      {languageSaveFailed ? <ErrorBanner message={t.profile.languageNotSaved} /> : null}
+
+      <ListGroup header={t.profile.settings}>
+        <ListRow
+          primary={t.profile.language}
+          trailing={LANGUAGE_NAMES[locale]}
+          onClick={onOpenLanguage}
+          chevron
+        />
+      </ListGroup>
 
       <ListGroup header={t.profile.units} footer={t.profile.unitsFooter}>
         <SettingsRow label={t.profile.weightUnit}>
