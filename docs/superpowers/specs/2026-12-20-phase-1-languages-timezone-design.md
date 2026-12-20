@@ -136,7 +136,8 @@ profile loads, the server's value wins and is written to `localStorage`.
       unknown name such as `"French"` fails JSON binding (`400`). Both match an invalid
       `preferredUnit` today. The domain's `profile.app_language_invalid` stays as the defence behind
       them, for any caller that skips the host.
-    - It declares `401`, like the rest of `/api/me`, and a small request size limit, like
+    - It requires sign-in like the rest of `/api/me` (none of which declares `401` in the OpenAPI
+      document yet, a gap that predates this phase), and has a small request size limit, like
       `PATCH /api/me`.
   - The existing `languageCode` (Telegram's) is unchanged. It is a different concept: what Telegram
     reports, not what the user chose.

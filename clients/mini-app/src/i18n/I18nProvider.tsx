@@ -30,7 +30,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = locale;
   }, [locale]);
 
-  const value = useMemo(() => ({ t: CATALOGUES[locale], locale, setLocale }), [locale, setLocale]);
+  // The fallback is a last line of defence: a missing catalogue would blank every screen, including
+  // the error screen that should explain it.
+  const value = useMemo(
+    () => ({ t: CATALOGUES[locale] ?? CATALOGUES[DEFAULT_LOCALE], locale, setLocale }),
+    [locale, setLocale],
+  );
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 

@@ -13,11 +13,19 @@ export const LOCALES: readonly Locale[] = ["uz", "ru", "en"];
 /** Each language named in itself, so a user can find their own whatever the current language. */
 export const LANGUAGE_NAMES: Record<Locale, string> = { uz: "O'zbekcha", ru: "Русский", en: "English" };
 
-const TO_LOCALE: Record<AppLanguage, Locale> = { Uzbek: "uz", Russian: "ru", English: "en" };
+const TO_LOCALE = new Map<string, Locale>([
+  ["Uzbek", "uz"],
+  ["Russian", "ru"],
+  ["English", "en"],
+]);
 const TO_APP_LANGUAGE: Record<Locale, AppLanguage> = { uz: "Uzbek", ru: "Russian", en: "English" };
 
-export function toLocale(language: AppLanguage): Locale {
-  return TO_LOCALE[language];
+/**
+ * The locale for the server's language, or null when there is none this build knows: an older API
+ * sends no `appLanguage`, a newer one may add a language. The caller then keeps what it has.
+ */
+export function toLocale(language: AppLanguage | string | undefined): Locale | null {
+  return language === undefined ? null : (TO_LOCALE.get(language) ?? null);
 }
 
 export function toAppLanguage(locale: Locale): AppLanguage {

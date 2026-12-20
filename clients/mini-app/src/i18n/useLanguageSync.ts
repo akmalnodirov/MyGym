@@ -27,7 +27,8 @@ export function useLanguageSync(): void {
       save.mutate(toAppLanguage(locale));
       return;
     }
-    setLocale(toLocale(profile.data.appLanguage), { unsynced: false });
+    const serverLocale = toLocale(profile.data.appLanguage);
+    if (serverLocale !== null) setLocale(serverLocale, { unsynced: false });
   }, [profile.data, locale, setLocale, save]);
 }
 

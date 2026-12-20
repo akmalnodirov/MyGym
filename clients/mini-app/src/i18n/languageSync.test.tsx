@@ -131,3 +131,26 @@ test("the sign-in failure screen is in the stored language", async () => {
   expect(screen.getByRole("button", { name: ru.common.tryAgain })).toBeInTheDocument();
 });
 
+
+// An older API (a rollback, or the web image going live first) sends no appLanguage; a newer one may
+// send a language this build does not know. Either way the app keeps the device's language.
+test.each([
+  ["no appLanguage at all", (): Record<string, unknown> => {
+    const { appLanguage: _omitted, ...older } = profile;
+    return older;
+  }],
+  ["a language this build does not know", (): Record<string, unknown> => ({ ...profile, appLanguage: "Kazakh" })],
+])("a profile with %s keeps the device's language and the app running", async (_case, body) => {
+  localStorage.setItem(STORAGE_KEY, "ru");
+  server.use(http.get("/api/me", () => HttpResponse.json(body())));
+
+  render(<App runtime={createFakeRuntime({ initData: "signed" })} initialEntries={["/profile"]} />);
+  // The form shows only once the profile has loaded, which is when the sync runs; act() then
+  // flushes the sync's effect and the re-render it causes.
+  await screen.findByDisplayValue("74");
+  await act(async () => {});
+
+  expect(screen.getByRole("heading", { name: ru.profile.title })).toBeInTheDocument();
+  expect(document.documentElement.lang).toBe("ru");
+  expect(localStorage.getItem(STORAGE_KEY)).toBe("ru");
+});
