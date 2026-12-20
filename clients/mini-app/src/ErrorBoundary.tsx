@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { useT } from "./i18n/I18nProvider";
 
 interface State {
   error: Error | null;
@@ -30,13 +31,23 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
     return (
       <div className="screen screen--centred" role="alert">
         <div className="launch-card">
-          <p className="launch-card__name">Something broke on this screen.</p>
-          <p className="launch-card__message">Your logged sets are saved.</p>
-          <button type="button" className="button button--filled button--block" onClick={() => window.location.reload()}>
-            Reload
-          </button>
+          <ErrorScreenText />
         </div>
       </div>
     );
   }
+}
+
+/** A function component, because the boundary is a class and the catalogue comes from a hook. */
+function ErrorScreenText() {
+  const { t } = useT();
+  return (
+    <>
+      <p className="launch-card__name">{t.errorScreen.title}</p>
+      <p className="launch-card__message">{t.errorScreen.body}</p>
+      <button type="button" className="button button--filled button--block" onClick={() => window.location.reload()}>
+        {t.common.reload}
+      </button>
+    </>
+  );
 }

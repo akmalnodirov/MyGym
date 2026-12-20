@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import { TelegramProvider } from "../telegram/TelegramProvider";
+import { I18nProvider } from "../i18n/I18nProvider";
 import { createFakeRuntime, type FakeTelegramRuntime } from "../telegram/fake-runtime";
 import { RestTimerProvider, formatRemaining, useRestTimer } from "./RestTimerProvider";
 
@@ -26,9 +27,11 @@ function Display() {
 function harness(runtime: FakeTelegramRuntime) {
   return (
     <TelegramProvider runtime={runtime}>
+    <I18nProvider>
       <RestTimerProvider>
         <Display />
       </RestTimerProvider>
+    </I18nProvider>
     </TelegramProvider>
   );
 }

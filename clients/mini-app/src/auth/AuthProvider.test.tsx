@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { server } from "../../test/msw/server";
 import { authTokens } from "../../test/msw/fixtures";
 import { TelegramProvider } from "../telegram/TelegramProvider";
+import { I18nProvider } from "../i18n/I18nProvider";
 import { createFakeRuntime } from "../telegram/fake-runtime";
 import { AuthProvider, useApi } from "./AuthProvider";
 import { clearTokens, getAccessToken } from "./tokenStore";
@@ -18,7 +19,9 @@ function signedIn(initData = "signed-init-data", children?: React.ReactNode) {
   const runtime = createFakeRuntime({ initData });
   return (
     <TelegramProvider runtime={runtime}>
+    <I18nProvider>
       <AuthProvider>{children ?? <div>Signed in</div>}</AuthProvider>
+    </I18nProvider>
     </TelegramProvider>
   );
 }
@@ -47,7 +50,11 @@ test("writes no token to localStorage or sessionStorage", async () => {
 
   // The design decision, enforced: a persisted refresh token is an exfiltration target bought for
   // nothing, because initData is available on every launch.
-  expect(localStorage.length).toBe(0);
+  // The only thing the app keeps in localStorage is the chosen language (and whether it is saved).
+  const keys = Object.keys(localStorage);
+  expect(keys.every((key) => key.startsWith("mygym.appLanguage"))).toBe(true);
+  expect(keys.map((key) => localStorage.getItem(key)).join(" ")).not.toContain(authTokens.accessToken);
+  expect(keys.map((key) => localStorage.getItem(key)).join(" ")).not.toContain(authTokens.refreshToken);
   expect(sessionStorage.length).toBe(0);
   expect(document.cookie).toBe("");
   expect(getAccessToken()).toBe(authTokens.accessToken);

@@ -3,6 +3,7 @@ import type { components } from "../api/generated";
 import { ApiError } from "../api/ApiError";
 import { createApiClient, type ApiClient } from "../api/client";
 import { messageForCode } from "../errors/codes";
+import { useT } from "../i18n/I18nProvider";
 import { useTelegram } from "../telegram/TelegramProvider";
 import { clearTokens, coalesceRefresh, getAccessToken, getRefreshToken, setTokens } from "./tokenStore";
 
@@ -21,7 +22,8 @@ export function useApi(): ApiClient {
 type AuthState =
   | { phase: "signingIn" }
   | { phase: "signedIn" }
-  | { phase: "failed"; message: string };
+  // The error code, not a message: the message is rendered in the current language at display time.
+  | { phase: "failed"; errorCode: string | null; isApiError: boolean };
 
 /**
  * Exchanges Telegram's `initData` for tokens before rendering anything that needs the API.
@@ -32,6 +34,7 @@ type AuthState =
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const telegram = useTelegram();
+  const { t } = useT();
   const [state, setState] = useState<AuthState>({ phase: "signingIn" });
   const [attempt, setAttempt] = useState(0);
 
@@ -109,11 +112,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!cancelled) setState({ phase: "signedIn" });
       } catch (error) {
         if (cancelled) return;
-        const message =
+        setState(
           error instanceof ApiError
-            ? messageForCode(error.errorCode)
-            : "Could not reach MyGym. Check your connection and try again.";
-        setState({ phase: "failed", message });
+            ? { phase: "failed", errorCode: error.errorCode, isApiError: true }
+            : { phase: "failed", errorCode: null, isApiError: false },
+        );
       }
     })();
 
@@ -126,7 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return (
       <div className="screen screen--centred spinner" role="status" aria-live="polite">
         <span className="spinner__indicator" aria-hidden="true" />
-        Signing in…
+        {t.launch.signingIn}…
       </div>
     );
   }
@@ -135,10 +138,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return (
       <div className="screen screen--centred" role="alert">
         <div className="launch-card">
-          <p className="launch-card__name">MyGym</p>
-          <p className="launch-card__message">{state.message}</p>
+          <p className="launch-card__name">{t.app.name}</p>
+          <p className="launch-card__message">
+            {state.isApiError ? messageForCode(state.errorCode) : t.launch.cannotReach}
+          </p>
           <button type="button" className="button button--tinted button--block" onClick={() => setAttempt((n) => n + 1)}>
-            Try again
+            {t.common.tryAgain}
           </button>
         </div>
       </div>

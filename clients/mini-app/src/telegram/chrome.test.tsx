@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { act, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { TelegramProvider } from "./TelegramProvider";
+import { I18nProvider } from "../i18n/I18nProvider";
 import { useMainButton } from "./useMainButton";
 import { useBackButton } from "./useBackButton";
 import { useColorScheme } from "./useColorScheme";
@@ -9,7 +10,11 @@ import { useClosingConfirmation } from "./useClosingConfirmation";
 import { createFakeRuntime, type FakeTelegramRuntime } from "./fake-runtime";
 
 function wrap(runtime: FakeTelegramRuntime, children: ReactNode) {
-  return <TelegramProvider runtime={runtime}>{children}</TelegramProvider>;
+  return (
+    <TelegramProvider runtime={runtime}>
+      <I18nProvider>{children}</I18nProvider>
+    </TelegramProvider>
+  );
 }
 
 describe("useMainButton", () => {

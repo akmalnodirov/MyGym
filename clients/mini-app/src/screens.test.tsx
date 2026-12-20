@@ -10,6 +10,7 @@ import { createQueryClient } from "./api/queryClient";
 import { AuthProvider } from "./auth/AuthProvider";
 import { clearTokens } from "./auth/tokenStore";
 import { TelegramProvider } from "./telegram/TelegramProvider";
+import { I18nProvider } from "./i18n/I18nProvider";
 import { createFakeRuntime, type FakeTelegramRuntime } from "./telegram/fake-runtime";
 import { PendingSetIdsProvider } from "./session/PendingSetIdsProvider";
 import { RestTimerProvider } from "./session/RestTimerProvider";
@@ -28,6 +29,7 @@ beforeEach(() => {
 function mount(children: ReactNode) {
   return render(
     <TelegramProvider runtime={runtime}>
+    <I18nProvider>
       <QueryClientProvider client={createQueryClient()}>
         <AuthProvider>
           <RestTimerProvider>
@@ -35,6 +37,7 @@ function mount(children: ReactNode) {
           </RestTimerProvider>
         </AuthProvider>
       </QueryClientProvider>
+    </I18nProvider>
     </TelegramProvider>,
   );
 }

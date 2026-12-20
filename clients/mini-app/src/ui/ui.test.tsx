@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TelegramProvider } from "../telegram/TelegramProvider";
+import { I18nProvider } from "../i18n/I18nProvider";
 import { createFakeRuntime } from "../telegram/fake-runtime";
 import { CheckButton } from "./CheckButton";
 import { ProgressRing } from "./ProgressRing";
@@ -82,7 +83,9 @@ describe("Stepper", () => {
     function Harness() {
       return (
         <TelegramProvider runtime={runtime}>
+        <I18nProvider>
           <Stepper value={80} step={2.5} min={0} max={500} label="weight" onChange={() => {}} />
+        </I18nProvider>
         </TelegramProvider>
       );
     }

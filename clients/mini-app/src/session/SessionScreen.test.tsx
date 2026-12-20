@@ -9,6 +9,7 @@ import { createQueryClient } from "../api/queryClient";
 import { AuthProvider } from "../auth/AuthProvider";
 import { clearTokens } from "../auth/tokenStore";
 import { TelegramProvider } from "../telegram/TelegramProvider";
+import { I18nProvider } from "../i18n/I18nProvider";
 import { createFakeRuntime, type FakeTelegramRuntime } from "../telegram/fake-runtime";
 import { PendingSetIdsProvider } from "./PendingSetIdsProvider";
 import { RestTimerProvider } from "./RestTimerProvider";
@@ -27,6 +28,7 @@ function renderScreen(sessionId: string) {
   const client = createQueryClient();
   return render(
     <TelegramProvider runtime={runtime}>
+    <I18nProvider>
       <QueryClientProvider client={client}>
         <AuthProvider>
           <RestTimerProvider>
@@ -36,6 +38,7 @@ function renderScreen(sessionId: string) {
           </RestTimerProvider>
         </AuthProvider>
       </QueryClientProvider>
+    </I18nProvider>
     </TelegramProvider>,
   );
 }

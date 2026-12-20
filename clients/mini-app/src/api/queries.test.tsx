@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { server } from "../../test/msw/server";
 import { IDS } from "../../test/msw/fixtures";
 import { TelegramProvider } from "../telegram/TelegramProvider";
+import { I18nProvider } from "../i18n/I18nProvider";
 import { createFakeRuntime } from "../telegram/fake-runtime";
 import { AuthProvider } from "../auth/AuthProvider";
 import { clearTokens } from "../auth/tokenStore";
@@ -21,9 +22,11 @@ function harness(children: ReactNode) {
 
   return (
     <TelegramProvider runtime={createFakeRuntime({ initData: "signed" })}>
+    <I18nProvider>
       <QueryClientProvider client={client}>
         <AuthProvider>{children}</AuthProvider>
       </QueryClientProvider>
+    </I18nProvider>
     </TelegramProvider>
   );
 }

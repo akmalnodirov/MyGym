@@ -10,6 +10,10 @@ export const ru: Messages = {
     reload: "Перезагрузить",
     somethingWentWrong: "Что-то пошло не так. Попробуйте ещё раз.",
   },
+  errorScreen: {
+    title: "На этом экране что-то сломалось.",
+    body: "Записанные подходы сохранены.",
+  },
   launch: {
     notInTelegram: "Это приложение работает только внутри Telegram.",
     openFromBot: "Откройте MyGym из бота в Telegram.",

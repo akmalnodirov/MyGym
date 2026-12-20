@@ -74,6 +74,12 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json(mutableProfile);
   }),
 
+  http.put("/api/me/app-language", async ({ request }) => {
+    const body = (await request.json()) as { appLanguage: typeof mutableProfile.appLanguage };
+    mutableProfile = { ...mutableProfile, appLanguage: body.appLanguage };
+    return HttpResponse.json(mutableProfile);
+  }),
+
   http.delete("/api/me", () => new HttpResponse(null, { status: 204 })),
 
   // ── Catalog ─────────────────────────────────────────────────────────────

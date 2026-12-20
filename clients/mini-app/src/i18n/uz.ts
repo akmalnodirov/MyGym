@@ -10,6 +10,10 @@ export const uz: Messages = {
     reload: "Qayta yuklash",
     somethingWentWrong: "Nimadir xato ketdi. Qayta urinib ko'ring.",
   },
+  errorScreen: {
+    title: "Bu ekranda nimadir buzildi.",
+    body: "Yozilgan setlaringiz saqlangan.",
+  },
   launch: {
     notInTelegram: "Bu ilova faqat Telegram ichida ishlaydi.",
     openFromBot: "MyGym'ni Telegram'dagi botdan oching.",

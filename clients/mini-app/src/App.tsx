@@ -3,6 +3,8 @@ import { RouterProvider, createBrowserRouter, createMemoryRouter } from "react-r
 import { useMemo } from "react";
 import { createQueryClient } from "./api/queryClient";
 import { AuthProvider } from "./auth/AuthProvider";
+import { I18nProvider } from "./i18n/I18nProvider";
+import { LanguageSync } from "./i18n/useLanguageSync";
 import { PendingSetIdsProvider } from "./session/PendingSetIdsProvider";
 import { RestTimerProvider } from "./session/RestTimerProvider";
 import { TelegramProvider } from "./telegram/TelegramProvider";
@@ -16,6 +18,8 @@ import { routes } from "./routes";
  *
  *   - `RestTimerProvider` sits **above** the router, so a rest countdown survives navigating
  *     between screens. Inside the router it would be unmounted on every route change.
+ *   - `I18nProvider` sits above `AuthProvider`, so the sign-in screens already speak the language
+ *     last used on this device. `LanguageSync`, inside sign-in, then reconciles it with the server.
  *   - `PendingSetIdsProvider` also sits above the router, so a row's idempotency key survives a
  *     remount. An id lost mid-flight would let a re-tap create a duplicate set.
  *
@@ -39,15 +43,18 @@ export function App({
 
   return (
     <TelegramProvider runtime={runtime}>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <RestTimerProvider>
-            <PendingSetIdsProvider>
-              <RouterProvider router={router} />
-            </PendingSetIdsProvider>
-          </RestTimerProvider>
-        </AuthProvider>
-      </QueryClientProvider>
+      <I18nProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <LanguageSync />
+            <RestTimerProvider>
+              <PendingSetIdsProvider>
+                <RouterProvider router={router} />
+              </PendingSetIdsProvider>
+            </RestTimerProvider>
+          </AuthProvider>
+        </QueryClientProvider>
+      </I18nProvider>
     </TelegramProvider>
   );
 }

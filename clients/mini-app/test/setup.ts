@@ -16,6 +16,10 @@ beforeAll(() => {
 beforeEach(() => {
   resetFixtureState();
   resetProfile();
+  // The suite was written in English, and the product default is Uzbek: every test starts in
+  // English unless it clears this to test the default.
+  localStorage.clear();
+  localStorage.setItem("mygym.appLanguage", "en");
 });
 
 afterEach(() => {

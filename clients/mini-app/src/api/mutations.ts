@@ -10,6 +10,7 @@ type Session = components["schemas"]["SessionResponse"];
 type LoggedSet = components["schemas"]["LoggedSetResponse"];
 type Profile = components["schemas"]["ProfileResponse"];
 type UpdateProfileRequest = components["schemas"]["UpdateProfileRequest"];
+type AppLanguage = components["schemas"]["AppLanguage"];
 
 export interface LogSetVars {
   sessionExerciseId: string;
@@ -265,6 +266,20 @@ export function useUpdateProfile(): UseMutationResult<Profile, ApiError, UpdateP
     // PATCH /api/me is a full replace on this API, so every field must be sent; omitting one
     // clears it.
     mutationFn: (request) => api.request<Profile>("/me", { method: "PATCH", json: request }),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(qk.profile(), profile);
+    },
+  });
+}
+
+/** PUT /api/me/app-language: saves the language apart from the profile, which waits for Save. */
+export function useSetAppLanguage(): UseMutationResult<Profile, ApiError, AppLanguage> {
+  const api = useApi();
+  const queryClient = useQueryClient();
+
+  return useMutation<Profile, ApiError, AppLanguage>({
+    mutationFn: (appLanguage) =>
+      api.request<Profile>("/me/app-language", { method: "PUT", json: { appLanguage } }),
     onSuccess: (profile) => {
       queryClient.setQueryData(qk.profile(), profile);
     },

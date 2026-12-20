@@ -13,6 +13,10 @@ export const en = {
     reload: "Reload",
     somethingWentWrong: "Something went wrong. Try again.",
   },
+  errorScreen: {
+    title: "Something broke on this screen.",
+    body: "Your logged sets are saved.",
+  },
   launch: {
     notInTelegram: "This app has to run inside Telegram.",
     openFromBot: "Open MyGym from the bot in Telegram.",

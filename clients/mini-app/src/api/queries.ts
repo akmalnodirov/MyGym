@@ -1,7 +1,7 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { components } from "./generated";
 import { useApi } from "../auth/AuthProvider";
-import { useTelegram } from "../telegram/TelegramProvider";
+import { useT } from "../i18n/I18nProvider";
 import { qk } from "./queryKeys";
 import { weekWindow } from "../today/weekWindow";
 
@@ -121,8 +121,8 @@ export function useExerciseNames(): {
   isLoading: boolean;
 } {
   const api = useApi();
-  const telegram = useTelegram();
-  const lang = telegram.languageCode ?? "en";
+  // The app's chosen language, not Telegram's: the names follow the language the user picked.
+  const { locale: lang } = useT();
 
   const query = useQuery({
     queryKey: qk.exercises(lang),
