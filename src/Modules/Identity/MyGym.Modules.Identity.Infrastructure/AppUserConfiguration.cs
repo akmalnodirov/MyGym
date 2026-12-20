@@ -13,6 +13,12 @@ internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(u => u.FirstName).HasMaxLength(120).IsRequired();
         builder.Property(u => u.Username).HasMaxLength(64);
         builder.Property(u => u.LanguageCode).HasMaxLength(8);
+
+        // Existing users get Uzbek, the owner's chosen default, through the column default.
+        builder.Property(u => u.AppLanguage)
+            .HasColumnName("app_language")
+            .HasConversion<int>()
+            .HasDefaultValue(AppLanguage.Uzbek);
         builder.HasIndex(u => u.TelegramUserId).IsUnique();
 
         builder.OwnsOne(u => u.Profile, profile =>

@@ -6,7 +6,7 @@
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:5199/"
+      "url": "http://127.0.0.1:5299/"
     }
   ],
   "paths": {
@@ -158,6 +158,35 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/me/app-language": {
+      "put": {
+        "tags": [
+          "MyGym.Api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAppLanguageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -837,6 +866,13 @@
           }
         }
       },
+      "AppLanguage": {
+        "enum": [
+          "Uzbek",
+          "Russian",
+          "English"
+        ]
+      },
       "AuthTokensResponse": {
         "required": [
           "accessToken",
@@ -1264,7 +1300,8 @@
           "experienceLevel",
           "availableDaysPerWeek",
           "sessionMinutes",
-          "timeZoneId"
+          "timeZoneId",
+          "appLanguage"
         ],
         "type": "object",
         "properties": {
@@ -1327,6 +1364,9 @@
           },
           "timeZoneId": {
             "type": "string"
+          },
+          "appLanguage": {
+            "$ref": "#/components/schemas/AppLanguage"
           }
         }
       },
@@ -1726,6 +1766,17 @@
           "workingSetCount": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "SetAppLanguageRequest": {
+        "required": [
+          "appLanguage"
+        ],
+        "type": "object",
+        "properties": {
+          "appLanguage": {
+            "$ref": "#/components/schemas/AppLanguage"
           }
         }
       },

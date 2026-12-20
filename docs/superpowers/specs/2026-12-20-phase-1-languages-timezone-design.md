@@ -132,10 +132,10 @@ profile loads, the server's value wins and is written to `localStorage`.
   - New `PUT /api/me/app-language` with body `{ "appLanguage": "Russian" }` returns `200` with the
     full `ProfileResponse`.
     - It is a `PUT` because it replaces the one value (`HTTP-03`), which also makes it idempotent.
-    - An out-of-range number is rejected with `profile.app_language_invalid` in the existing
-      ProblemDetails shape. It is `422`, the API's status for a domain validation error, as for
-      `profile.birth_year_out_of_bounds`. An unknown name such as `"French"` fails JSON binding,
-      exactly as an unknown `preferredUnit` does today.
+    - An out-of-range number gets the host's `[EnumDataType]` validation response (`400`), and an
+      unknown name such as `"French"` fails JSON binding (`400`). Both match an invalid
+      `preferredUnit` today. The domain's `profile.app_language_invalid` stays as the defence behind
+      them, for any caller that skips the host.
     - It declares `401`, like the rest of `/api/me`, and a small request size limit, like
       `PATCH /api/me`.
   - The existing `languageCode` (Telegram's) is unchanged. It is a different concept: what Telegram

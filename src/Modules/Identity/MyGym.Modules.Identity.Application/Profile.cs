@@ -15,13 +15,15 @@ public sealed record ProfileResponse(
     ExperienceLevel ExperienceLevel,
     int? AvailableDaysPerWeek,
     int? SessionMinutes,
-    string TimeZoneId)
+    string TimeZoneId,
+    AppLanguage AppLanguage)
 {
     public static ProfileResponse From(AppUser user) => new(
         user.Id.Value, user.FirstName, user.Username, user.LanguageCode,
         user.Profile.BirthYear, user.Profile.Bodyweight?.Value, user.Profile.PreferredUnit,
         user.Profile.LoadingIncrement.Value, user.Profile.ExperienceLevel,
-        user.Profile.AvailableDaysPerWeek, user.Profile.SessionMinutes, user.Profile.TimeZoneId);
+        user.Profile.AvailableDaysPerWeek, user.Profile.SessionMinutes, user.Profile.TimeZoneId,
+        user.AppLanguage);
 }
 
 public sealed record GetProfileQuery(UserId UserId);
@@ -83,6 +85,30 @@ public sealed class UpdateProfileCommandHandler(IAppUserRepository users, IIdent
         user.UpdateProfile(profile.Value);
         await unitOfWork.SaveChangesAsync(ct);
 
+        return Result<ProfileResponse>.Success(ProfileResponse.From(user));
+    }
+}
+
+public sealed record SetAppLanguageCommand(UserId UserId, AppLanguage AppLanguage);
+
+/// <summary>
+/// Sets the app's language on its own, apart from <see cref="UpdateProfileCommand"/>: the Mini App
+/// applies a language the moment it is tapped, while profile edits wait for Save.
+/// </summary>
+public sealed class SetAppLanguageCommandHandler(IAppUserRepository users, IIdentityUnitOfWork unitOfWork)
+    : ICommandHandler<SetAppLanguageCommand, ProfileResponse>
+{
+    public async Task<Result<ProfileResponse>> HandleAsync(SetAppLanguageCommand command, CancellationToken ct)
+    {
+        var user = await users.GetByIdAsync(command.UserId, ct);
+        if (user is null)
+            return Result<ProfileResponse>.Failure(new Error(IdentityErrors.UserNotFound, "User not found."));
+
+        var changed = user.ChangeAppLanguage(command.AppLanguage);
+        if (changed.IsFailure)
+            return Result<ProfileResponse>.Failure(changed.Error);
+
+        await unitOfWork.SaveChangesAsync(ct);
         return Result<ProfileResponse>.Success(ProfileResponse.From(user));
     }
 }

@@ -46,6 +46,9 @@ export const profile: Profile = {
   availableDaysPerWeek: 3,
   sessionMinutes: 75,
   timeZoneId: "Asia/Tashkent",
+  // English, not the product default, so the suite's existing English copy keeps rendering once the
+  // server's language starts winning over the stored one. Tests about the default override it.
+  appLanguage: "English",
 };
 
 export const exercises: ExerciseSummary[] = [

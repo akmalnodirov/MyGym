@@ -25,6 +25,9 @@ public static class ProfileEndpoints
         int? SessionMinutes,
         [Required] string TimeZoneId);
 
+    // [EnumDataType] for the same reason as above: an omitted value binds to (AppLanguage)0.
+    public sealed record SetAppLanguageRequest([EnumDataType(typeof(AppLanguage))] AppLanguage AppLanguage);
+
     public static void MapProfileEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/me").RequireAuthorization();
@@ -51,6 +54,18 @@ public static class ProfileEndpoints
 
             return result.ToHttpResult();
         }).Produces<ProfileResponse>().WithMetadata(new RequestSizeLimitAttribute(4 * 1024));
+
+        group.MapPut("/app-language", async (
+            SetAppLanguageRequest request,
+            ICurrentUser currentUser,
+            ICommandHandler<SetAppLanguageCommand, ProfileResponse> handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.HandleAsync(
+                new SetAppLanguageCommand(currentUser.UserId, request.AppLanguage), ct);
+
+            return result.ToHttpResult();
+        }).Produces<ProfileResponse>().WithMetadata(new RequestSizeLimitAttribute(1024));
 
         group.MapDelete("", async (
             ICurrentUser me, ICommandHandler<DeleteAccountCommand> handler, CancellationToken ct) =>

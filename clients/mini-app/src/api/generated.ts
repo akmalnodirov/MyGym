@@ -195,6 +195,45 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/me/app-language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetAppLanguageRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProfileResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/programs": {
         parameters: {
             query?: never;
@@ -862,6 +901,8 @@ export interface components {
             /** Format: int32 */
             restMaxSeconds: number;
         };
+        /** @enum {unknown} */
+        AppLanguage: "Uzbek" | "Russian" | "English";
         AuthTokensResponse: {
             accessToken: string;
             refreshToken: string;
@@ -1007,6 +1048,7 @@ export interface components {
             /** Format: int32 */
             sessionMinutes: null | number;
             timeZoneId: string;
+            appLanguage: components["schemas"]["AppLanguage"];
         };
         ProgramDayInput: {
             label: string;
@@ -1118,6 +1160,9 @@ export interface components {
             completedAt: null | string;
             /** Format: int32 */
             workingSetCount: number;
+        };
+        SetAppLanguageRequest: {
+            appLanguage: components["schemas"]["AppLanguage"];
         };
         /** @enum {unknown} */
         SetKind: "Warmup" | "Working";

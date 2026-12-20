@@ -70,6 +70,7 @@ builder.Services.AddScoped<ICommandHandler<RefreshTokensCommand, AuthTokensRespo
     RefreshTokensCommandHandler>();
 builder.Services.AddScoped<IQueryHandler<GetProfileQuery, ProfileResponse>, GetProfileQueryHandler>();
 builder.Services.AddScoped<ICommandHandler<UpdateProfileCommand, ProfileResponse>, UpdateProfileCommandHandler>();
+builder.Services.AddScoped<ICommandHandler<SetAppLanguageCommand, ProfileResponse>, SetAppLanguageCommandHandler>();
 builder.Services.AddScoped<ICommandHandler<DeleteAccountCommand>, DeleteAccountCommandHandler>();
 
 // Task 12: program authoring and the day preview.

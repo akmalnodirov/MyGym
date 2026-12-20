@@ -64,9 +64,82 @@ public class ProfileEndpointTests(PostgresFixture postgres) : IAsyncLifetime
         problem!.ErrorCode.ShouldBe("profile.birth_year_out_of_bounds");
     }
 
+    [Fact]
+    public async Task A_new_user_reads_as_Uzbek()
+    {
+        var client = await _api.CreateAuthenticatedClientAsync(Random.Shared.NextInt64(1, long.MaxValue));
+
+        var profile = await client.GetFromJsonAsync<ProfilePayload>("/api/me", TestContext.Current.CancellationToken);
+
+        profile!.AppLanguage.ShouldBe("Uzbek");
+    }
+
+    [Fact]
+    public async Task The_language_can_be_set_and_read_back()
+    {
+        var client = await _api.CreateAuthenticatedClientAsync(Random.Shared.NextInt64(1, long.MaxValue));
+
+        var response = await client.PutAsJsonAsync(
+            "/api/me/app-language", new { appLanguage = "Russian" }, TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<ProfilePayload>(TestContext.Current.CancellationToken);
+        body!.AppLanguage.ShouldBe("Russian");
+        var profile = await client.GetFromJsonAsync<ProfilePayload>("/api/me", TestContext.Current.CancellationToken);
+        profile!.AppLanguage.ShouldBe("Russian");
+    }
+
+    [Fact]
+    public async Task Saving_the_profile_does_not_change_the_language()
+    {
+        var client = await _api.CreateAuthenticatedClientAsync(Random.Shared.NextInt64(1, long.MaxValue));
+        (await client.PutAsJsonAsync("/api/me/app-language", new { appLanguage = "English" },
+            TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var update = await client.PatchAsJsonAsync("/api/me", new
+        {
+            preferredUnit = "Kilograms",
+            loadingIncrement = 2.5m,
+            experienceLevel = "Beginner",
+            timeZoneId = "Asia/Tashkent"
+        }, TestContext.Current.CancellationToken);
+
+        update.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var profile = await client.GetFromJsonAsync<ProfilePayload>("/api/me", TestContext.Current.CancellationToken);
+        profile!.AppLanguage.ShouldBe("English");
+    }
+
+    [Fact]
+    public async Task An_undefined_language_number_is_rejected()
+    {
+        var client = await _api.CreateAuthenticatedClientAsync(Random.Shared.NextInt64(1, long.MaxValue));
+
+        var response = await client.PutAsJsonAsync(
+            "/api/me/app-language", new { appLanguage = 99 }, TestContext.Current.CancellationToken);
+
+        // The host's [EnumDataType] validation answers first, exactly as for an out-of-range
+        // preferredUnit; the domain's profile.app_language_invalid is the defence behind it.
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var profile = await client.GetFromJsonAsync<ProfilePayload>("/api/me", TestContext.Current.CancellationToken);
+        profile!.AppLanguage.ShouldBe("Uzbek");
+    }
+
+    [Fact]
+    public async Task An_unknown_language_name_is_rejected()
+    {
+        var client = await _api.CreateAuthenticatedClientAsync(Random.Shared.NextInt64(1, long.MaxValue));
+
+        var response = await client.PutAsJsonAsync(
+            "/api/me/app-language", new { appLanguage = "French" }, TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var profile = await client.GetFromJsonAsync<ProfilePayload>("/api/me", TestContext.Current.CancellationToken);
+        profile!.AppLanguage.ShouldBe("Uzbek");
+    }
+
     internal sealed record ProfilePayload(
         Guid Id, string FirstName, int? BirthYear, decimal? Bodyweight,
-        int? AvailableDaysPerWeek, int? SessionMinutes, string TimeZoneId);
+        int? AvailableDaysPerWeek, int? SessionMinutes, string TimeZoneId, string? AppLanguage);
 
     internal sealed record ProblemPayload(string Title, int Status, string ErrorCode);
 }
