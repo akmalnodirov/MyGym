@@ -1,8 +1,9 @@
 # MyGym — handoff
 
-**State as of 2026-12-20:** the Mini App redesign is approved by the owner and deployed (`edbefe6`);
-the owner's check in Telegram is pending. See
-[below](#the-mini-app-redesign-2026-12-19-deployed-2026-12-20). The rest is as of 2026-12-08.
+**State as of 2026-12-20:** Phase 1 of the [roadmap](specs/2026-12-20-roadmap.md) (languages and
+timezone) is implemented, reviewed and pushed (`7cbfda1`). It waits for the owner's screenshot
+approval and a deploy; see [below](#phase-1-languages-and-timezone-2026-12-20-not-deployed). The
+redesign is deployed (`edbefe6`). The rest is as of 2026-12-08.
 Sub-project 1 (the backend workout logger) and sub-project 2 (the Telegram Mini App client) are
 implemented, and both have now met real infrastructure:
 
@@ -26,7 +27,8 @@ This document records what is verified, what is not, and what to do next.
 | | |
 |---|---|
 | **Backend, passing** | **315 tests**: 261 unit, architecture and API tests, plus **54 integration tests** against PostgreSQL 17 through Testcontainers. Clean build, 0 warnings |
-| **Mini App, passing** | **260 tests**, typecheck clean, production build clean (2026-12-19, after the redesign) |
+| **Mini App, passing** | **305 tests**, typecheck clean, production build clean (2026-12-20, Phase 1) |
+| **Backend, Phase 1** | **329 tests** passing (2026-12-20, `9ff5f62`; the commits after it change only the client and docs). The row above is the 2026-12-08 count |
 | **Local stack** | `docker compose up --build` runs PostgreSQL, the API and Caddy. Both images and the Caddyfile have run, and the critical path passed a smoke test through Caddy on one origin |
 | **CI** | **Green for the first time.** All three jobs passed: 315/315 tests on `ubuntu-latest`, both Docker image builds, and the Caddyfile validation |
 | **Deployed** | On the owner's server, behind its nginx, with the program seeded; see [the deployment](#deployment-on-the-owners-server). Switched over on 2026-12-10: the webhook and the menu button point at the server, and the owner opened the app from Telegram on Android against it. The development machine's stack is stopped. Runs `edbefe6` (the redesign, 2026-12-20); see [what runs](#deployment-on-the-owners-server) |
@@ -39,6 +41,63 @@ Compose v5.1.4) and in CI ([run 48016524003](https://github.com/akmalnodirov/MyG
 EF Core's InMemory provider is deliberately **not** used anywhere, because it ignores the unique
 indexes the integration tests exist to prove. A green suite built on it would be worse than no
 suite.
+
+## Phase 1: languages and timezone (2026-12-20): not deployed
+
+[Spec](specs/2026-12-20-phase-1-languages-timezone-design.md),
+[plan](plans/2026-12-20-phase-1-languages-timezone.md); commits `76462cd..7cbfda1` on `main`.
+
+What it is:
+- the whole Mini App in Uzbek (the default), Russian and English, chosen on Profile → Language and
+  saved on the server (`PUT /api/me/app-language`, `appLanguage` on the profile);
+- exercise names in all three languages; Russian names are backfilled into the catalog on startup;
+- Profile → Timezone: a searchable list of every standard zone with its UTC offset, and the phone's
+  own zone suggested when it differs from the saved one;
+- `?lang=uz|ru|en` on the mock scenarios (see `clients/mini-app/README.md`).
+
+**Verified.**
+- Backend 329/329 (with Testcontainers PostgreSQL). Mini App `npm run verify` 305/305 and
+  `npm run build` clean. `npm run verify` is typecheck and tests only; the project has no lint.
+- A fresh whole-branch review: no critical issue; two important ones fixed, each with a test that
+  failed first (exercise names blanking after a language switch; `Array.at` on Profile).
+- The architect: CHANGES REQUIRED, then **APPROVED** after the fix (the app went blank when the
+  server sent no or an unknown `appLanguage`, as an older API would).
+- All 418 zones the picker offers, including old names such as `Asia/Calcutta`, exist in the API
+  image's `/usr/share/zoneinfo`.
+- Screenshots of every changed screen in uz/ru/en, light and dark. Not yet approved by the owner.
+
+**Spec change the owner should know about:** an invalid language value is rejected with 400 by the
+host's validation, like `preferredUnit`, not with the domain's `profile.app_language_invalid`.
+
+**Release, after the owner's yes.**
+1. Build **both** images: the API has a migration (an `AppLanguage` column, default Uzbek) and the
+   catalog backfill. Deploy the API before or together with the web image. The client copes with an
+   older API, but the language would not save.
+2. The server's disk was 99% full (about 480 MB free). Check `df -h` before `docker load`; a fresh
+   API build brings new base layers. Removing the old `ac5b754` and `71531a2` images frees space,
+   but ask the owner first.
+3. After the deploy, re-run `scripts/seed_program.py` on the server for the Uzbek day labels
+   (Yuqori tana, Oyoq + qorin, Butun tana); only with the owner's yes.
+
+**Open, not blocking.**
+- Pre-existing: `Array.prototype.at` in `historyFormat.ts` (History's month groups) and
+  `SessionScreen.tsx` (which exercise opens first) breaks those screens on iOS 15.0–15.3.
+- OpenAPI has no descriptions telling `appLanguage` (the chosen language) from `languageCode`
+  (Telegram's); this needs XML docs or a schema transformer (API-conventions advisor, `SPEC-08`).
+- `profile.app_language_invalid` cannot reach the client over the wire (see the spec change above).
+- Deferred minors from the final review:
+  - Profile's Save resets the draft in a `mutate()` callback, which is skipped if the user leaves
+    Profile before the save lands;
+  - language saves are not serialised, so a launch re-send and a later tap could land out of order;
+  - the "language not saved" banner reads the mutation cache, which forgets the failure after
+    about 5 minutes while the device stays unsynced;
+  - unused catalogue keys `history.abandoned` and `launch.notInTelegram`;
+  - `HasDefaultValue` on the enum may log an EF startup warning (unconfirmed);
+  - UTC cannot be picked unless it is already saved (the browser's list has no UTC);
+  - the picker builds about 420 date formatters when it opens, which may pause low-end Android;
+  - `openapi.json`'s `servers[0].url` says 5299, from dumping on this PC's alternate port;
+  - the test that no raw key or English word shows runs in Uzbek only and skips the Language and
+    Timezone pages.
 
 ## The Mini App redesign (2026-12-19): deployed 2026-12-20
 
