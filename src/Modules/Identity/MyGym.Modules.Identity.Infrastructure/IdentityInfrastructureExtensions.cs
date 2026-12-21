@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyGym.Modules.Identity.Contracts;
 using MyGym.Modules.Identity.Domain;
+using MyGym.Modules.Identity.Domain.Avatars;
 
 namespace MyGym.Modules.Identity.Infrastructure;
 
@@ -17,6 +18,7 @@ public static class IdentityInfrastructureExtensions
 
         services.AddScoped<IAppUserRepository, AppUserRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<IUserAvatarRepository, UserAvatarRepository>();
         services.AddScoped<IAthleteProfileQueries, AthleteProfileQueries>();
         services.AddScoped<IIdentityUnitOfWork>(sp => sp.GetRequiredService<IdentityDbContext>());
 

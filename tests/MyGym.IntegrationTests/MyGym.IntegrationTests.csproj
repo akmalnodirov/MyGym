@@ -28,4 +28,9 @@
     <ProjectReference Include="..\..\src\Host\MyGym.Api\MyGym.Api.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The synthetic JPEG builder the domain tests use, shared rather than copied. -->
+    <Compile Include="..\MyGym.Modules.Identity.Domain.Tests\TestJpeg.cs" Link="TestJpeg.cs" />
+  </ItemGroup>
+
 </Project>
