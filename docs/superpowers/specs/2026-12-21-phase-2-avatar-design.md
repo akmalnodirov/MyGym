@@ -307,4 +307,5 @@ enforced, a `FILE-03` file reference, a real content type on download.
 - Test coverage, following the project's existing tiers: the JPEG reader and crop maths as unit
   tests; upload, replace, remove, anonymous read, the Telegram link at sign-in (set, updated,
   cleared) and the account-deletion cascade as integration tests; the Profile card's fallback chain
-  and the crop-to-upload flow as client tests with MSW.
+  and the crop-to-upload flow as client tests with MSW. jsdom cannot encode a canvas, so the JPEG
+  encoder is injected and stubbed in those tests.
