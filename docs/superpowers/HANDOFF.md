@@ -1,9 +1,11 @@
 # MyGym — handoff
 
-**State as of 2026-12-20:** Phase 1 of the [roadmap](specs/2026-12-20-roadmap.md) (languages and
-timezone) is implemented, reviewed and pushed (`7cbfda1`). It waits for the owner's screenshot
-approval and a deploy; see [below](#phase-1-languages-and-timezone-2026-12-20-not-deployed). The
-redesign is deployed (`edbefe6`). The rest is as of 2026-12-08.
+**State as of 2026-12-21:** Phase 2 of the [roadmap](specs/2026-12-20-roadmap.md) (avatar) is
+implemented, reviewed and pushed; see [below](#phase-2-avatar-2026-12-21-not-deployed). It waits for
+the owner's screenshot approval, a real-phone check and a deploy. Phase 1 (languages and timezone,
+`7cbfda1`) is also not deployed yet, so the next release carries both; see
+[Phase 1](#phase-1-languages-and-timezone-2026-12-20-not-deployed). The redesign is deployed
+(`edbefe6`). The rest is as of 2026-12-08.
 Sub-project 1 (the backend workout logger) and sub-project 2 (the Telegram Mini App client) are
 implemented, and both have now met real infrastructure:
 
@@ -27,7 +29,8 @@ This document records what is verified, what is not, and what to do next.
 | | |
 |---|---|
 | **Backend, passing** | **315 tests**: 261 unit, architecture and API tests, plus **54 integration tests** against PostgreSQL 17 through Testcontainers. Clean build, 0 warnings |
-| **Mini App, passing** | **305 tests**, typecheck clean, production build clean (2026-12-20, Phase 1) |
+| **Mini App, passing** | **345 tests**, typecheck clean, production build clean (2026-12-21, Phase 2) |
+| **Backend, Phase 2** | **391 tests** passing (2026-12-21) |
 | **Backend, Phase 1** | **329 tests** passing (2026-12-20, `9ff5f62`; the commits after it change only the client and docs). The row above is the 2026-12-08 count |
 | **Local stack** | `docker compose up --build` runs PostgreSQL, the API and Caddy. Both images and the Caddyfile have run, and the critical path passed a smoke test through Caddy on one origin |
 | **CI** | **Green for the first time.** All three jobs passed: 315/315 tests on `ubuntu-latest`, both Docker image builds, and the Caddyfile validation |
@@ -41,6 +44,84 @@ Compose v5.1.4) and in CI ([run 48016524003](https://github.com/akmalnodirov/MyG
 EF Core's InMemory provider is deliberately **not** used anywhere, because it ignores the unique
 indexes the integration tests exist to prove. A green suite built on it would be worse than no
 suite.
+
+## Phase 2: avatar (2026-12-21): not deployed
+
+[Spec](specs/2026-12-21-phase-2-avatar-design.md), [plan](plans/2026-12-21-phase-2-avatar.md);
+commits `dca0c1d..fa83eca` on `main`.
+
+What it is:
+- a card at the top of Profile: the photo, the name, @username, **Change photo**, and **Remove**
+  (shown only for an uploaded photo, no confirmation);
+- the photo shown is the uploaded one, else the Telegram photo from `initData`'s `photo_url`
+  (refreshed at every sign-in), else the first name's initial on a tinted circle; a link that fails
+  to load falls back to the initial;
+- **Change photo** opens a crop screen (`/profile/photo`): drag, pinch, a zoom slider and the wheel
+  on desktop, zoom from "covers the circle" to 4×. Save is Telegram's Main button. The phone sends
+  a 256 × 256 JPEG of at most 100 KB;
+- `PUT`/`DELETE /api/me/avatar` (sign-in) and `GET /api/avatars/{id}` (anonymous, random id, cached
+  for a year, `nosniff`, `CSP: sandbox`, `CORP: same-origin`). Photos live in `identity.avatars`
+  (`bytea`); the JPEG is walked to the end, its metadata (EXIF, GPS, comments) stripped, and
+  anything unusual refused (one frame, at most 32 scans, nothing after the end marker);
+- uploads are limited to 5 a minute per user;
+- the mock scenarios `avatar-uploaded`, `avatar-telegram`, `avatar-none` and `crop`.
+
+**Verified.**
+- Backend 391/391 (with Testcontainers PostgreSQL). Mini App `npm run verify` 345/345 and
+  `npm run build` clean, with no mock code in the bundle. The OpenAPI contract is current.
+- A fresh whole-branch review (opus): no critical issue. Its important finding (a second JPEG
+  frame header passed) and three re-graded minors (the id carried the upload time, a transparent
+  PNG turned black, a slow save or decode could pull the user off another screen) are fixed, each
+  with a test that failed first.
+- The architect: **APPROVED WITH SUGGESTIONS**. Its warning (no per-user upload limit on a nearly
+  full disk) and two suggestions (cap scans; sandbox the public image) are fixed test-first.
+  Its re-check of those fixes: **APPROVED WITH SUGGESTIONS**; the per-user limit runs once per
+  request, keyed by user.
+- Screenshots of the Profile card (uploaded, Telegram, none) and the crop screen in uz/ru/en,
+  light and dark. Not yet approved by the owner.
+
+**Not verified: it has not run inside a Telegram client.** Two things need a real phone:
+- an upload end to end: the tests use a jsdom stand-in for the multipart body, so only a real
+  WebView proves the request the server receives;
+- a very large photo (48 MP or more) on a low-end Android: the photo is decoded at full size before
+  it is shrunk to 2048 px, which may exhaust memory there.
+
+**Release, after the owner's yes.** It carries Phase 1 too.
+1. Check `df -h` on the server first; the disk was nearly full.
+2. Build both images on the development machine. The API image runs two migrations at startup:
+   `AddAppLanguage` (Phase 1) and `AddAvatars` (Phase 2). Both only add things.
+3. Start the API alone (`docker compose up -d api`), wait until `/health` answers 200 and
+   `identity."__EFMigrationsHistory"` lists both migrations, then start `web`. Compose's
+   `depends_on` waits only for the API to start, not to be ready.
+4. To roll back, redeploy the previous images: they work with the new schema. Never run the
+   migrations' `Down`; it drops the photos.
+5. Then Phase 1's own step: re-run `scripts/seed_program.py` for the Uzbek day labels, with the
+   owner's yes.
+
+**Open, not blocking.**
+- The upload's new 429 is not declared in OpenAPI, its description does not mention the limit, and
+  no 429 from any limiter carries `Retry-After`, though the client already reads it (architect,
+  `PERF-04`/`ERR-09`). Declare it, set `OnRejected`, and regenerate the contract.
+- Splitting the app and the API across hostnames now needs the image's
+  `Cross-Origin-Resource-Policy: same-origin` loosened as well as CORS, or every photo silently
+  fails to load.
+- Watch the `identity.avatars` table's size after release; total storage is not capped (about
+  30 KB a user).
+- The `errorCode` extension is not in the OpenAPI `ProblemDetails` schema, so the client tells the
+  avatar errors apart by status (`ERR-02`). OpenAPI also lacks descriptions saying when `avatar` and
+  `avatar.upload` are null (`NUL-02`, `MOD-05`), and the image GET declares no media type
+  (`FILE-06`). Same root as Phase 1's `SPEC-08` item.
+- Before the social layer shows one user's photo to another: content scanning (`FILE-07`), an
+  allow-list JPEG reader instead of today's deny-list, and an absolute photo URL if a client ever
+  runs on another origin.
+- Deferred minors from the final review:
+  - the photo's "Saved" notice is hidden while the settings form has unsaved edits;
+  - the 2048 px cap is by the longest side, so a panorama keeps little height (soft at 4×);
+  - the crop screen shows the photo only inside the 280 px square, not full-screen behind a dimmed
+    overlay as the spec says; the owner judges from the screenshots;
+  - `CropScreen`'s `encode` prop is unused now that the tests mock the module.
+- Pre-existing, seen again: the Language-page test "choosing Русский…" fails about one run in five
+  (Phase 1's unserialised language saves).
 
 ## Phase 1: languages and timezone (2026-12-20): not deployed
 
@@ -576,6 +657,8 @@ Deliberately deferred, recorded rather than forgotten.
      - The fix needs both Caddy's `trusted_proxies` and `ForwardLimit = 2` on the API's
        forwarded-headers options, since two proxies now sit in front of it.
      - A per-IP `limit_req` in the nginx site would cover it on the server alone.
+   - Profile photos (`GET /api/avatars/{id}`) count against the same per-IP bucket. One screen
+     shows one photo today; a feed of other users' photos would spend the bucket much faster.
 8. **The PostgreSQL password is in the repository.** `docker-compose.yml` hard-codes it, and the
    repository is public.
    - Binding to loopback removed the exposure.
