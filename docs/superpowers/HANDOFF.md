@@ -1,11 +1,11 @@
 # MyGym — handoff
 
-**State as of 2026-12-21:** Phase 2 of the [roadmap](specs/2026-12-20-roadmap.md) (avatar) is
-implemented, reviewed and pushed; see [below](#phase-2-avatar-2026-12-21-not-deployed). It waits for
-the owner's screenshot approval, a real-phone check and a deploy. Phase 1 (languages and timezone,
-`7cbfda1`) is also not deployed yet, so the next release carries both; see
-[Phase 1](#phase-1-languages-and-timezone-2026-12-20-not-deployed). The redesign is deployed
-(`edbefe6`). The rest is as of 2026-12-08.
+**State as of 2026-12-21:** Phases 1 and 2 of the [roadmap](specs/2026-12-20-roadmap.md)
+(languages and timezone; avatar) are approved by the owner and deployed together as `f3fec68`; see
+[Phase 2](#phase-2-avatar-2026-12-21-deployed-2026-12-21) and
+[Phase 1](#phase-1-languages-and-timezone-2026-12-20-deployed-2026-12-21). Still open: the owner's
+real-phone check of the avatar upload, and Phase 1's re-seed of the program's Uzbek day labels.
+The rest is as of 2026-12-08.
 Sub-project 1 (the backend workout logger) and sub-project 2 (the Telegram Mini App client) are
 implemented, and both have now met real infrastructure:
 
@@ -34,7 +34,7 @@ This document records what is verified, what is not, and what to do next.
 | **Backend, Phase 1** | **329 tests** passing (2026-12-20, `9ff5f62`; the commits after it change only the client and docs). The row above is the 2026-12-08 count |
 | **Local stack** | `docker compose up --build` runs PostgreSQL, the API and Caddy. Both images and the Caddyfile have run, and the critical path passed a smoke test through Caddy on one origin |
 | **CI** | **Green for the first time.** All three jobs passed: 315/315 tests on `ubuntu-latest`, both Docker image builds, and the Caddyfile validation |
-| **Deployed** | On the owner's server, behind its nginx, with the program seeded; see [the deployment](#deployment-on-the-owners-server). Switched over on 2026-12-10: the webhook and the menu button point at the server, and the owner opened the app from Telegram on Android against it. The development machine's stack is stopped. Runs `edbefe6` (the redesign, 2026-12-20); see [what runs](#deployment-on-the-owners-server) |
+| **Deployed** | On the owner's server, behind its nginx, with the program seeded; see [the deployment](#deployment-on-the-owners-server). Switched over on 2026-12-10: the webhook and the menu button point at the server, and the owner opened the app from Telegram on Android against it. The development machine's stack is stopped. Runs `f3fec68` (Phases 1 and 2, 2026-12-21); see [what runs](#deployment-on-the-owners-server) |
 | **Real device** | **In progress.** The owner has opened the app and browsed the program on Android. Three defects found and fixed: [the webhook rejected every real `/start`](#the-device-pass-the-webhook-rejected-every-real-start), [profile saves failed without saying why](#the-device-pass-profile-saves-failed-without-saying-why), and [a browser visit said only "Something went wrong"](#the-device-pass-a-browser-visit-said-only-something-went-wrong). The walk through a whole workout is pending |
 
 Verified on the development machine (Windows 11, .NET SDK 10.0.301, Node 24.18, Docker 29.5.3 with
@@ -45,7 +45,7 @@ EF Core's InMemory provider is deliberately **not** used anywhere, because it ig
 indexes the integration tests exist to prove. A green suite built on it would be worse than no
 suite.
 
-## Phase 2: avatar (2026-12-21): not deployed
+## Phase 2: avatar (2026-12-21): deployed 2026-12-21
 
 [Spec](specs/2026-12-21-phase-2-avatar-design.md), [plan](plans/2026-12-21-phase-2-avatar.md);
 commits `dca0c1d..fa83eca` on `main`.
@@ -78,7 +78,8 @@ What it is:
   Its re-check of those fixes: **APPROVED WITH SUGGESTIONS**; the per-user limit runs once per
   request, keyed by user.
 - Screenshots of the Profile card (uploaded, Telegram, none) and the crop screen in uz/ru/en,
-  light and dark. Not yet approved by the owner.
+  light and dark. **Approved by the owner** (2026-12-21), the crop screen's 280 px square included.
+- Deployed 2026-12-21 as `f3fec68`; see [the release](#release-2026-12-21) below.
 
 **Not verified: it has not run inside a Telegram client.** Two things need a real phone:
 - an upload end to end: the tests use a jsdom stand-in for the multipart body, so only a real
@@ -86,17 +87,25 @@ What it is:
 - a very large photo (48 MP or more) on a low-end Android: the photo is decoded at full size before
   it is shrunk to 2048 px, which may exhaust memory there.
 
-**Release, after the owner's yes.** It carries Phase 1 too.
-1. Check `df -h` on the server first; the disk was nearly full.
-2. Build both images on the development machine. The API image runs two migrations at startup:
-   `AddAppLanguage` (Phase 1) and `AddAvatars` (Phase 2). Both only add things.
-3. Start the API alone (`docker compose up -d api`), wait until `/health` answers 200 and
-   `identity."__EFMigrationsHistory"` lists both migrations, then start `web`. Compose's
+### Release 2026-12-21
+
+The owner approved the screenshots and the deploy. One release carried Phases 1 and 2.
+1. The server's disk had 20 GB free (60% used), no longer nearly full.
+2. Both images were built on the development machine and tagged `f3fec68`. The API image is the
+   first fresh API build on the server, so the runtime moved from .NET 10.0.12 to 10.0.16
+   (follow-up 15). Before shipping, it booted against the local stack: both migrations applied,
+   `/health` 200, an unknown photo 404, an unsigned upload 401.
+3. A `pg_dump` of the live database went to `~/mygym-backups/` on the server first.
+4. The API started alone. It applied `AddAppLanguage` and `AddAvatars`
+   (`identity.__ef_migrations_history`), and `/health` answered 200. Then `web`. Compose's
    `depends_on` waits only for the API to start, not to be ready.
-4. To roll back, redeploy the previous images: they work with the new schema. Never run the
-   migrations' `Down`; it drops the photos.
-5. Then Phase 1's own step: re-run `scripts/seed_program.py` for the Uzbek day labels, with the
-   owner's yes.
+5. The public site serves the new bundle through nginx, and the API logged no errors.
+
+**To roll back**, set `IMAGE_TAG=edbefe6` and run `docker compose up -d --no-build`: the old
+images work with the new schema. Never run the migrations' `Down`; it drops the photos.
+
+**Still to do:** Phase 1's own step, re-running `scripts/seed_program.py` for the Uzbek day labels,
+waits for the owner's yes.
 
 **Open, not blocking.**
 - The upload's new 429 is not declared in OpenAPI, its description does not mention the limit, and
@@ -118,12 +127,12 @@ What it is:
   - the photo's "Saved" notice is hidden while the settings form has unsaved edits;
   - the 2048 px cap is by the longest side, so a panorama keeps little height (soft at 4×);
   - the crop screen shows the photo only inside the 280 px square, not full-screen behind a dimmed
-    overlay as the spec says; the owner judges from the screenshots;
+    overlay as the spec says; the owner approved it as it is;
   - `CropScreen`'s `encode` prop is unused now that the tests mock the module.
 - Pre-existing, seen again: the Language-page test "choosing Русский…" fails about one run in five
   (Phase 1's unserialised language saves).
 
-## Phase 1: languages and timezone (2026-12-20): not deployed
+## Phase 1: languages and timezone (2026-12-20): deployed 2026-12-21
 
 [Spec](specs/2026-12-20-phase-1-languages-timezone-design.md),
 [plan](plans/2026-12-20-phase-1-languages-timezone.md); commits `76462cd..7cbfda1` on `main`.
@@ -145,20 +154,16 @@ What it is:
   server sent no or an unknown `appLanguage`, as an older API would).
 - All 418 zones the picker offers, including old names such as `Asia/Calcutta`, exist in the API
   image's `/usr/share/zoneinfo`.
-- Screenshots of every changed screen in uz/ru/en, light and dark. Not yet approved by the owner.
+- Screenshots of every changed screen in uz/ru/en, light and dark. Approved by the owner with
+  Phase 2's (2026-12-21).
+- Deployed 2026-12-21 with Phase 2 as `f3fec68`; see [its release](#release-2026-12-21). The
+  re-seed below is still open.
 
 **Spec change the owner should know about:** an invalid language value is rejected with 400 by the
 host's validation, like `preferredUnit`, not with the domain's `profile.app_language_invalid`.
 
-**Release, after the owner's yes.**
-1. Build **both** images: the API has a migration (an `AppLanguage` column, default Uzbek) and the
-   catalog backfill. Deploy the API before or together with the web image. The client copes with an
-   older API, but the language would not save.
-2. The server's disk was 99% full (about 480 MB free). Check `df -h` before `docker load`; a fresh
-   API build brings new base layers. Removing the old `ac5b754` and `71531a2` images frees space,
-   but ask the owner first.
-3. After the deploy, re-run `scripts/seed_program.py` on the server for the Uzbek day labels
-   (Yuqori tana, Oyoq + qorin, Butun tana); only with the owner's yes.
+**Release.** Done with Phase 2's, 2026-12-21. Left: re-run `scripts/seed_program.py` on the server
+for the Uzbek day labels (Yuqori tana, Oyoq + qorin, Butun tana); only with the owner's yes.
 
 **Open, not blocking.**
 - Pre-existing: `Array.prototype.at` in `historyFormat.ts` (History's month groups) and
@@ -572,18 +577,18 @@ spare memory, and other apps need it.
 - Re-tag the running API image with the new commit on the server
   (`docker tag mygym-api:<old> mygym-api:<new>`) before setting `IMAGE_TAG`.
 
-**What runs** (2026-12-20):
+**What runs** (2026-12-21):
 
-- `IMAGE_TAG=edbefe6`. The web image is the redesign, built on the development machine.
-- The API image is the `ac5b754` build re-tagged (as `f8b4288`, then `edbefe6`), on .NET 10.0.12; a fresh build
-  would bring 10.0.16 (follow-up 15). Its log shows `libgssapi_krb5.so.2: cannot open shared object file` at start. It predates the
-  redesign (same image), and the app serves normally; it looks like Npgsql probing for Kerberos,
-  which this setup does not use.
-- The `f8b4288` images stay loaded for a rollback to the pre-redesign app: set
-  `IMAGE_TAG=f8b4288`, then run `docker compose up -d --no-build`.
-- The server's disk is 99% full (about 480 MB free, 2026-12-20). That is the shared host, not
-  MyGym alone; the old `ac5b754` and `71531a2` web images could be removed to free a little.
-- The `ac5b754` images are also still loaded (`IMAGE_TAG=ac5b754`).
+- `IMAGE_TAG=f3fec68`: both images are fresh builds of Phases 1 and 2, made on the development
+  machine. The API is on .NET 10.0.16.
+- The API logs `libgssapi_krb5.so.2: cannot open shared object file` at start, as every earlier
+  image did. The app serves normally; it looks like Npgsql probing for Kerberos, which this setup
+  does not use.
+- The `edbefe6` images (the redesign, .NET 10.0.12) stay loaded for a rollback: set
+  `IMAGE_TAG=edbefe6`, then run `docker compose up -d --no-build`. They work with the new schema.
+- A database dump taken just before the release is in `~/mygym-backups/` (chmod 600).
+- The server's disk has 20 GB free (60% used, 2026-12-21). The older `f8b4288`, `ac5b754` and
+  `71531a2` images are still loaded and could go.
 
 **The webhook.** It is registered from the server, so its secret never leaves it:
 
