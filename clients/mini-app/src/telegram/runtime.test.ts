@@ -171,3 +171,34 @@ test("haptics are skipped quietly when the client has no HapticFeedback", () => 
     runtime.notifyError();
   }).not.toThrow();
 });
+
+// Dragging the photo down on the crop screen must not minimise the app, so Telegram's own
+// swipe-down is switched off there. The methods arrived in Bot API 7.7.
+test("vertical swipes are switched on a 7.7 client and skipped on an older one", () => {
+  const disableVerticalSwipes = vi.fn();
+  const enableVerticalSwipes = vi.fn();
+  installTelegramScript("query_id=AAtest&hash=abc", {
+    isVersionAtLeast: versionCheck("7.7"),
+    disableVerticalSwipes,
+    enableVerticalSwipes,
+  });
+  const runtime = createRealRuntime();
+
+  runtime.setVerticalSwipesEnabled(false);
+  runtime.setVerticalSwipesEnabled(true);
+
+  expect(disableVerticalSwipes).toHaveBeenCalledTimes(1);
+  expect(enableVerticalSwipes).toHaveBeenCalledTimes(1);
+
+  const older = vi.fn();
+  installTelegramScript("query_id=AAtest&hash=abc", {
+    isVersionAtLeast: versionCheck("7.6"),
+    disableVerticalSwipes: older,
+    enableVerticalSwipes: older,
+  });
+  createRealRuntime().setVerticalSwipesEnabled(false);
+  expect(older).not.toHaveBeenCalled();
+
+  installTelegramScript("query_id=AAtest&hash=abc");
+  expect(() => createRealRuntime().setVerticalSwipesEnabled(false)).not.toThrow();
+});

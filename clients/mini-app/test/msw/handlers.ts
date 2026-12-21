@@ -23,10 +23,36 @@ function problem(status: number, errorCode: string, title: string): Response {
   );
 }
 
+/**
+ * The bytes of one multipart part, or null when there is no such part. Parsed by hand because
+ * `request.formData()` under jsdom builds parts with jsdom's File, which Node's parser rejects.
+ */
+async function readMultipartPart(request: Request, name: string): Promise<ArrayBuffer | null> {
+  const boundary = /boundary=(?:"([^"]+)"|([^;]+))/.exec(request.headers.get("content-type") ?? "");
+  const delimiter = boundary?.[1] ?? boundary?.[2];
+  if (delimiter === undefined) return null;
+
+  // One character per byte and back, so the photo's bytes survive. Not TextDecoder("latin1"):
+  // that is windows-1252, which turns 0x80-0x9F into other characters.
+  let body = "";
+  for (const byte of new Uint8Array(await request.arrayBuffer())) body += String.fromCharCode(byte);
+  for (const part of body.split(`--${delimiter}`)) {
+    const headerEnd = part.indexOf("\r\n\r\n");
+    if (headerEnd === -1 || !part.slice(0, headerEnd).includes(`name="${name}"`)) continue;
+    const content = part.slice(headerEnd + 4, part.lastIndexOf("\r\n"));
+    return Uint8Array.from(content, (char) => char.charCodeAt(0)).buffer;
+  }
+  return null;
+}
+
 let mutableProfile = { ...fx.profile };
+
+// Photos "uploaded" to the mock server, by avatar id, so GET /api/avatars/:id can serve them back.
+const uploadedAvatars = new Map<string, ArrayBuffer>();
 
 export function resetProfile(): void {
   mutableProfile = { ...fx.profile };
+  uploadedAvatars.clear();
 }
 
 /** The mock profile as it stands, for scenarios that override parts of it. */
@@ -82,6 +108,36 @@ export const handlers: HttpHandler[] = [
       timeZoneId: body.timeZoneId,
     };
     return HttpResponse.json(mutableProfile);
+  }),
+
+  http.put("/api/me/avatar", async ({ request }) => {
+    const file = await readMultipartPart(request, "file");
+    if (file === null) return problem(400, "avatar.file_missing", "No photo was sent.");
+
+    const id = crypto.randomUUID();
+    uploadedAvatars.set(id, file);
+    const url = `/api/avatars/${id}`;
+    mutableProfile = {
+      ...mutableProfile,
+      avatar: {
+        source: "Uploaded",
+        url,
+        upload: { id, url, fileName: "avatar.jpg", contentType: "image/jpeg", sizeBytes: file.byteLength },
+      },
+    };
+    return HttpResponse.json(mutableProfile);
+  }),
+
+  // The mock user has no Telegram photo, so removing the upload leaves initials.
+  http.delete("/api/me/avatar", () => {
+    mutableProfile = { ...mutableProfile, avatar: null };
+    return HttpResponse.json(mutableProfile);
+  }),
+
+  http.get("/api/avatars/:avatarId", ({ params }) => {
+    const bytes = uploadedAvatars.get(String(params.avatarId));
+    if (bytes === undefined) return problem(404, "avatar.not_found", "No such photo.");
+    return new HttpResponse(bytes, { headers: { "content-type": "image/jpeg" } });
   }),
 
   http.put("/api/me/app-language", async ({ request }) => {

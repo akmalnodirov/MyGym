@@ -77,3 +77,59 @@
 :root:not([data-scheme="dark"]) .button--destructive {
   color: var(--danger);
 }
+
+/* ── The crop screen ──────────────────────────────────────────────────── */
+.crop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.crop .large-title {
+  align-self: stretch;
+}
+
+.crop__frame {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: #000000;
+  cursor: grab;
+  /* Without it the WebView takes the drag for scrolling and cancels the pointer mid-gesture. */
+  touch-action: none;
+  user-select: none;
+}
+
+.crop__frame:active {
+  cursor: grabbing;
+}
+
+.crop__image {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+/* A round hole in a dimmed square: the circle is what the avatar shows. */
+.crop__mask {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 55%);
+  outline: 2px solid rgb(255 255 255 / 85%);
+  pointer-events: none;
+}
+
+.crop__zoom {
+  width: min(100%, 280px);
+  accent-color: var(--accent);
+}
+
+.crop .banner {
+  align-self: stretch;
+}

@@ -26,6 +26,7 @@ export interface FakeTelegramRuntime extends TelegramRuntime {
   readonly expandCount: number;
   readonly chromeColor: string | null;
   readonly mainButtonColors: MainButtonColors | null;
+  readonly verticalSwipesEnabled: boolean;
   readonly impacts: number;
   readonly selections: number;
   readonly errorNotifications: number;
@@ -153,6 +154,7 @@ export function createFakeRuntime(options?: { initData?: string }): FakeTelegram
     colorScheme: initialColorScheme(),
     chromeColor: null as string | null,
     mainButtonColors: null as MainButtonColors | null,
+    verticalSwipesEnabled: true,
   };
 
   return {
@@ -187,6 +189,12 @@ export function createFakeRuntime(options?: { initData?: string }): FakeTelegram
     },
     get mainButtonColors() {
       return state.mainButtonColors;
+    },
+    setVerticalSwipesEnabled: (enabled: boolean) => {
+      state.verticalSwipesEnabled = enabled;
+    },
+    get verticalSwipesEnabled() {
+      return state.verticalSwipesEnabled;
     },
     backButton,
     mainButton,

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Navigate,
   Outlet,
@@ -142,15 +142,43 @@ function HistoryRoute() {
   return <HistoryScreen onOpenSession={(sessionId) => void navigate(`/sessions/${sessionId}`)} />;
 }
 
+/** The history state the crop screen leaves on Profile after a save, so Profile says "Saved". */
+interface PhotoSavedState {
+  photoSaved: true;
+}
+
+function isPhotoSavedState(state: unknown): state is PhotoSavedState {
+  return typeof state === "object" && state !== null && (state as Partial<PhotoSavedState>).photoSaved === true;
+}
+
 function ProfileRoute() {
   const navigate = useNavigate();
+  const location = useLocation();
+  // Read once, then cleared from the history entry: coming back to Profile from Language later
+  // must not say "Saved" again.
+  const [photoSaved] = useState(() => isPhotoSavedState(location.state));
+  const cleared = useRef(false);
+  useEffect(() => {
+    if (!photoSaved || cleared.current) return;
+    cleared.current = true;
+    void navigate(location.pathname, { replace: true, state: null });
+  }, [photoSaved, navigate, location.pathname]);
+
   return (
     <ProfileScreen
       onOpenLanguage={() => void navigate("/profile/language")}
       onOpenTimezone={() => void navigate("/profile/timezone")}
       onOpenCrop={() => void navigate("/profile/photo")}
+      photoSaved={photoSaved}
     />
   );
+}
+
+function CropRoute() {
+  const navigate = useNavigate();
+  const state: PhotoSavedState = { photoSaved: true };
+  // replace: Back from Profile must not reopen a crop whose photo is already saved.
+  return <CropScreen onDone={() => void navigate("/profile", { replace: true, state })} />;
 }
 
 /**
@@ -183,7 +211,7 @@ export const routes: RouteObject[] = [
       { path: "profile", element: <ProfileRoute /> },
       { path: "profile/language", element: <LanguageRoute /> },
       { path: "profile/timezone", element: <TimezoneRoute /> },
-      { path: "profile/photo", element: <CropScreen /> },
+      { path: "profile/photo", element: <CropRoute /> },
       // Telegram can open the Mini App on a start-parameter path we do not serve; land on Today
       // rather than on nothing.
       { path: "*", element: <Navigate to="/" replace /> },

@@ -42,6 +42,11 @@ export interface TelegramRuntime {
   /** Tints Telegram's header, background and bottom bar; each call is skipped on clients without it. */
   setChromeColors(background: string): void;
   setMainButtonColors(colors: MainButtonColors): void;
+  /**
+   * Turns Telegram's swipe-down-to-minimise on or off. Off while a screen uses vertical drags of its
+   * own (the photo crop), so a drag moves the photo rather than closing the app. Skipped before 7.7.
+   */
+  setVerticalSwipesEnabled(enabled: boolean): void;
   readonly backButton: TelegramButton;
   readonly mainButton: TelegramButton;
   /** True for the development fake, so the provider can render on-page stand-in controls. */
@@ -84,6 +89,8 @@ interface TelegramWebApp {
   setHeaderColor?(color: string): void;
   setBackgroundColor?(color: string): void;
   setBottomBarColor?(color: string): void;
+  disableVerticalSwipes?(): void;
+  enableVerticalSwipes?(): void;
   BackButton: TelegramWebAppButton;
   MainButton: TelegramWebAppButton;
   expand(): void;
@@ -127,6 +134,7 @@ const HEADER_HEX_COLOR_VERSION = "6.9";
 const BACKGROUND_COLOR_VERSION = "6.1";
 const BOTTOM_BAR_COLOR_VERSION = "7.10";
 const MAIN_BUTTON_COLOR_VERSION = "6.0";
+const VERTICAL_SWIPES_VERSION = "7.7";
 
 /**
  * Tints one piece of Telegram's chrome. A client too old for it is skipped; a client that rejects
@@ -139,6 +147,17 @@ function applyColor(webApp: TelegramWebApp, minVersion: string, apply: () => voi
     apply();
   } catch (error) {
     console.warn(`Telegram rejected a chrome colour (needs Bot API ${minVersion}).`, error);
+  }
+}
+
+function setVerticalSwipes(webApp: TelegramWebApp, enabled: boolean): void {
+  if (webApp.isVersionAtLeast !== undefined && !webApp.isVersionAtLeast(VERTICAL_SWIPES_VERSION)) return;
+  try {
+    if (enabled) webApp.enableVerticalSwipes?.();
+    else webApp.disableVerticalSwipes?.();
+  } catch (error) {
+    // Losing this only means a downward drag may minimise the app; never worth breaking the screen.
+    console.warn(`Telegram rejected the vertical swipe setting (needs Bot API ${VERTICAL_SWIPES_VERSION}).`, error);
   }
 }
 
@@ -182,6 +201,7 @@ export function createRealRuntime(): TelegramRuntime {
       applyColor(webApp, MAIN_BUTTON_COLOR_VERSION, () =>
         webApp.MainButton.setParams?.({ color: background, text_color: text }),
       ),
+    setVerticalSwipesEnabled: (enabled) => setVerticalSwipes(webApp, enabled),
     backButton: adaptButton(webApp.BackButton),
     mainButton: adaptButton(webApp.MainButton),
     isFake: false,

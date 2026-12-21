@@ -33,25 +33,30 @@ export function ProfileScreen({
   onOpenLanguage,
   onOpenTimezone,
   onOpenCrop,
+  photoSaved = false,
 }: {
   onOpenLanguage: () => void;
   onOpenTimezone: () => void;
   onOpenCrop: () => void;
+  /** Set when the crop screen just saved a photo, so Profile confirms it as it does its own save. */
+  photoSaved?: boolean;
 }) {
   const { t, locale } = useT();
   const profile = useProfile();
   const update = useUpdateProfile();
   const languageSaveFailed = useAppLanguageSaveFailed();
   const { draft, setDraft, reset } = useProfileDraft();
-  const [showSaved, setShowSaved] = useState(false);
+  const [showSaved, setShowSaved] = useState(photoSaved);
   const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    if (photoSaved) savedTimer.current = setTimeout(() => setShowSaved(false), SAVED_NOTICE_MS);
+    return () => {
       if (savedTimer.current !== null) clearTimeout(savedTimer.current);
-    },
-    [],
-  );
+    };
+    // Mount only: the notice for a photo saved before this screen opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- photoSaved is read once, at mount.
+  }, []);
 
   // Compared as drafts, so typing a value and then typing the original back counts as unchanged.
   const isDirty =

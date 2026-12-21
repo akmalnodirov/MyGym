@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import type { components } from "../api/generated";
 import { useRemoveAvatar } from "../api/mutations";
 import { useT } from "../i18n/I18nProvider";
@@ -16,6 +16,8 @@ export function ProfileCard({ profile, onOpenCrop }: { profile: Profile; onOpenC
   const { t } = useT();
   const remove = useRemoveAvatar();
   const { setPhoto } = usePickedPhoto();
+  // Back on Profile, a photo picked earlier is done with, saved or discarded: let it go.
+  useEffect(() => setPhoto(null), [setPhoto]);
   const input = useRef<HTMLInputElement>(null);
   const [cannotOpen, setCannotOpen] = useState(false);
   // The profile may come from an older API without the field; that reads as no photo.
