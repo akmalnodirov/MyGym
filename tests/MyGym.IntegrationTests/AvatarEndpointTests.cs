@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using MyGym.Api.Endpoints;
 using MyGym.Modules.Identity.Domain.Tests;
 using Shouldly;
 
@@ -70,6 +71,8 @@ public class AvatarEndpointTests(PostgresFixture postgres) : IAsyncLifetime
         response.Content.Headers.ContentType!.MediaType.ShouldBe("image/jpeg");
         response.Headers.CacheControl!.ToString().ShouldBe("public, max-age=31536000, immutable");
         response.Headers.GetValues("X-Content-Type-Options").ShouldContain("nosniff");
+        response.Headers.GetValues("Content-Security-Policy").ShouldContain("default-src 'none'; sandbox");
+        response.Headers.GetValues("Cross-Origin-Resource-Policy").ShouldContain("same-origin");
         var bytes = await response.Content.ReadAsByteArrayAsync(Ct);
         TestJpeg.Contains(bytes, "GPS-SECRET").ShouldBeFalse();
         bytes.Length.ShouldBe(profile.Avatar.Upload!.SizeBytes);
@@ -182,6 +185,22 @@ public class AvatarEndpointTests(PostgresFixture postgres) : IAsyncLifetime
         var response = await client.PutAsync("/api/me/avatar", Upload(TestJpeg.Build(128, 128)), Ct);
 
         await ShouldBeProblemAsync(response, HttpStatusCode.UnprocessableContent, "avatar.dimensions_invalid");
+    }
+
+    // Each upload rewrites up to 100 KB in PostgreSQL, and the server's disk is small.
+    [Fact]
+    public async Task Uploads_are_limited_per_user()
+    {
+        var client = await SignInAsync();
+        for (var i = 0; i < AvatarEndpoints.UploadsPerMinute; i++)
+            (await client.PutAsync("/api/me/avatar", Upload(TestJpeg.Build()), Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var response = await client.PutAsync("/api/me/avatar", Upload(TestJpeg.Build()), Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        var otherUser = await SignInAsync();
+        var otherResponse = await otherUser.PutAsync("/api/me/avatar", Upload(TestJpeg.Build()), Ct);
+        otherResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]

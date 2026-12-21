@@ -10,6 +10,15 @@ namespace MyGym.Api.Endpoints;
 
 public static class AvatarEndpoints
 {
+    /// <summary>The rate-limiter policy on uploads, registered in Program.cs.</summary>
+    public const string UploadRateLimitPolicy = "avatar-upload";
+
+    /// <summary>
+    /// Uploads one user may make a minute. Each rewrites up to 100 KB in PostgreSQL, leaving dead
+    /// rows and write-ahead log behind, and the server's disk is small.
+    /// </summary>
+    public const int UploadsPerMinute = 5;
+
     // Above the 100 KB file limit by enough for the multipart framing, so an oversized photo gets
     // avatar.too_large rather than the server's bare 413.
     private const int UploadRequestLimitBytes = 131_072;
@@ -57,7 +66,8 @@ public static class AvatarEndpoints
         .ProducesProblem(StatusCodes.Status415UnsupportedMediaType)
         .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
         .WithDescription(UploadDescription)
-        .WithMetadata(new RequestSizeLimitAttribute(UploadRequestLimitBytes));
+        .WithMetadata(new RequestSizeLimitAttribute(UploadRequestLimitBytes))
+        .RequireRateLimiting(UploadRateLimitPolicy);
 
         me.MapDelete("", async (
             ICurrentUser currentUser,
@@ -83,6 +93,10 @@ public static class AvatarEndpoints
 
             context.Response.Headers.CacheControl = ImageCacheControl;
             context.Response.Headers.XContentTypeOptions = "nosniff";
+            // Uploaded bytes on the app's own origin: even if a browser were talked into treating
+            // them as a document, it could run nothing and reach nothing. Other sites cannot embed it.
+            context.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+            context.Response.Headers["Cross-Origin-Resource-Policy"] = "same-origin";
             return Results.File(result.Value.Content, result.Value.ContentType);
         })
         .AllowAnonymous()

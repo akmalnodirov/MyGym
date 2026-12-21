@@ -17,6 +17,13 @@ public sealed class JpegAvatarImage
 {
     public const int MaxBytes = 102_400;
     public const int SidePx = 256;
+
+    /// <summary>
+    /// The most scans a photo may have. A canvas encoder writes one (baseline) or about ten
+    /// (progressive); every scan is work for each decoder that shows the photo, and thousands of tiny
+    /// ones fit in <see cref="MaxBytes"/>.
+    /// </summary>
+    public const int MaxScans = 32;
     public const string ContentType = "image/jpeg";
 
     private const byte MarkerPrefix = 0xFF;
@@ -57,6 +64,7 @@ public sealed class JpegAvatarImage
         var position = 2;
         (int Width, int Height)? frame = null;
         var inScans = false;
+        var scans = 0;
 
         while (true)
         {
@@ -121,6 +129,10 @@ public sealed class JpegAvatarImage
             if (marker == StartOfScan)
             {
                 if (frame is null)
+                    return Unsupported();
+
+                scans++;
+                if (scans > MaxScans)
                     return Unsupported();
 
                 inScans = true;

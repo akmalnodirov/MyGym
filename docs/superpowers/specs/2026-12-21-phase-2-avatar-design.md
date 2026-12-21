@@ -179,8 +179,10 @@ object storage.
   then answers 404.
 - Two uploads from the same user at the same moment must not fail with a 500 on the unique
   `user_id`: the later one wins, or the loser is retried once. *(Our call; builder check.)*
-- Total size is not capped. At about 30 KB a photo, the server's ~480 MB of free disk is a concern
-  only near ten thousand users; HANDOFF records it as something to watch after release.
+- Total size is not capped. At about 30 KB a photo, the server's limited free disk is a concern only
+  near ten thousand users; HANDOFF records it as something to watch after release. Uploads are
+  limited to 5 a minute per user, because each one also leaves dead rows and write-ahead log behind
+  (architect review, 2026-12-21).
 
 ### 4.3 Endpoints
 

@@ -173,6 +173,18 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));
+
+    options.AddPolicy(AvatarEndpoints.UploadRateLimitPolicy, context =>
+        RateLimitPartition.GetTokenBucketLimiter(
+            context.User.FindFirst("sub")?.Value ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+            _ => new TokenBucketRateLimiterOptions
+            {
+                TokenLimit = AvatarEndpoints.UploadsPerMinute,
+                TokensPerPeriod = AvatarEndpoints.UploadsPerMinute,
+                ReplenishmentPeriod = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
 });
 
 // I3: a second, separate RateLimiterOptions — not registered through DI, so it runs as its own
@@ -195,6 +207,13 @@ anonymousRateLimiterOptions.GlobalLimiter = PartitionedRateLimiter.Create<HttpCo
             QueueLimit = 0,
             AutoReplenishment = true
         }));
+
+// Every rate-limiting middleware applies the policy an endpoint names, and throws if it has none by
+// that name. This one runs before sign-in, where there is no user to count uploads by, so the
+// upload policy is a no-op here; the per-user middleware enforces it.
+anonymousRateLimiterOptions.AddPolicy(
+    AvatarEndpoints.UploadRateLimitPolicy,
+    _ => RateLimitPartition.GetNoLimiter(AvatarEndpoints.UploadRateLimitPolicy));
 
 builder.Services.AddOpenTelemetry()
     .WithTracing(tracing => tracing.AddAspNetCoreInstrumentation().AddOtlpExporter())

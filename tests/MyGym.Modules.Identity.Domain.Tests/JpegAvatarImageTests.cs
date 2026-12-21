@@ -38,6 +38,24 @@ public class JpegAvatarImageTests
         content.Length.ShouldBe(TestJpeg.Build().Length);
     }
 
+    // Each scan is work for every decoder that shows the photo; a canvas encoder writes at most ten
+    // or so. Thousands of tiny scans fit in 100 KB.
+    [Theory]
+    [InlineData(JpegAvatarImage.MaxScans, true)]
+    [InlineData(JpegAvatarImage.MaxScans + 1, false)]
+    public void Limits_how_many_scans_a_photo_may_have(int scans, bool accepted)
+    {
+        var input = TestJpeg.Build(
+            sofMarker: 0xC2,
+            afterFirstScan: Enumerable.Range(0, scans - 1).Select(_ => TestJpeg.SecondScan()));
+
+        var result = JpegAvatarImage.Read(input);
+
+        result.IsSuccess.ShouldBe(accepted);
+        if (!accepted)
+            result.Error.Code.ShouldBe(IdentityErrors.AvatarTypeUnsupported);
+    }
+
     [Fact]
     public void Strips_metadata_between_scans_and_keeps_the_scans()
     {
