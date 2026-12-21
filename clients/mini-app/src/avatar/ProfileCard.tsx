@@ -6,6 +6,7 @@ import { ErrorBanner } from "../ui/ErrorBanner";
 import { Avatar } from "./Avatar";
 import { loadPhoto } from "./loadPhoto";
 import { usePickedPhoto } from "./PickedPhotoProvider";
+import { useIsMounted } from "./useIsMounted";
 
 type Profile = components["schemas"]["ProfileResponse"];
 
@@ -20,6 +21,7 @@ export function ProfileCard({ profile, onOpenCrop }: { profile: Profile; onOpenC
   useEffect(() => setPhoto(null), [setPhoto]);
   const input = useRef<HTMLInputElement>(null);
   const [cannotOpen, setCannotOpen] = useState(false);
+  const isMounted = useIsMounted();
   // The profile may come from an older API without the field; that reads as no photo.
   const avatar = profile.avatar ?? null;
 
@@ -30,12 +32,16 @@ export function ProfileCard({ profile, onOpenCrop }: { profile: Profile; onOpenC
     if (file === undefined) return;
 
     setCannotOpen(false);
+    let photo;
     try {
-      setPhoto(await loadPhoto(file));
+      photo = await loadPhoto(file);
     } catch {
-      setCannotOpen(true);
+      if (isMounted()) setCannotOpen(true);
       return;
     }
+    // The user may have switched tabs while a large photo decoded; the crop screen would undo that.
+    if (!isMounted()) return;
+    setPhoto(photo);
     onOpenCrop();
   };
 

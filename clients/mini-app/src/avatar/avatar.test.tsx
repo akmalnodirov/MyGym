@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { server } from "../../test/msw/server";
@@ -190,3 +190,22 @@ describe("the Profile card", () => {
     expect(fileInput().value).toBe("");
   });
 });
+
+// A large photo can take a moment to decode; a tab switch meanwhile must not be undone by it.
+test("a photo that finishes decoding after the user left Profile does not open the crop screen", async () => {
+  serveProfile(null);
+  let finishDecoding: (photo: Awaited<ReturnType<typeof loadPhoto>>) => void = () => undefined;
+  vi.mocked(loadPhoto).mockReturnValue(new Promise((resolve) => (finishDecoding = resolve)));
+  openProfile();
+  await screen.findByText("@akmal");
+
+  await userEvent.upload(fileInput(), photoFile());
+  await userEvent.click(screen.getByRole("button", { name: "History" }));
+  await act(async () =>
+    finishDecoding({ source: document.createElement("canvas"), width: 800, height: 600, displayUrl: "data:," }),
+  );
+
+  expect(screen.queryByRole("heading", { name: "Move and scale" })).toBeNull();
+  expect(screen.getByRole("heading", { name: "History" })).toBeInTheDocument();
+});
+

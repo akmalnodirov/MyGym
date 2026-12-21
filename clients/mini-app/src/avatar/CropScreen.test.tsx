@@ -191,3 +191,23 @@ test("the photo goes up as the multipart part named file, and Profile shows it",
   expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
 });
 
+// Back while the upload is in flight: the upload may still land, but it must not pull the user
+// back to Profile from wherever they went next.
+test("a save that lands after Back does not navigate", async () => {
+  server.use(
+    http.put("/api/me/avatar", async () => {
+      await delay(300);
+      return HttpResponse.json(savedProfile);
+    }),
+  );
+  await openCropWithPhoto();
+
+  act(() => runtime.mainButton.click());
+  act(() => runtime.backButton.click());
+  await userEvent.click(await screen.findByRole("button", { name: /Language/ }));
+  await screen.findByRole("heading", { name: "Language" });
+  await act(() => delay(500));
+
+  expect(screen.getByRole("heading", { name: "Language" })).toBeInTheDocument();
+});
+

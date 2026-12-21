@@ -201,7 +201,7 @@ builder.Services.AddOpenTelemetry()
     .WithMetrics(metrics => metrics.AddAspNetCoreInstrumentation().AddOtlpExporter());
 
 // Request body cap. Nothing this API accepts is legitimately larger than a program with its days,
-// so 256 KB is generous; the logger has no upload endpoints at all.
+// so 256 KB is generous. The one upload, the avatar, sets its own lower limit of 128 KB.
 builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = 256 * 1024);
 
 var app = builder.Build();

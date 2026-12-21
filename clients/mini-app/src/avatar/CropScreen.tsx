@@ -20,6 +20,7 @@ import {
 import { encodeAvatar, type AvatarEncoder } from "./encodeAvatar";
 import type { PickedPhoto } from "./loadPhoto";
 import { usePickedPhoto } from "./PickedPhotoProvider";
+import { useIsMounted } from "./useIsMounted";
 
 /** The side of the square the circle sits in; it fits a 320 px-wide phone with the screen's padding. */
 export const CROP_FRAME_PX = 280;
@@ -44,6 +45,7 @@ function PhotoCropper({ photo, onDone, encode }: { photo: PickedPhoto; onDone: (
   // The Main button can fire twice before React re-renders with the progress state; a ref answers
   // the second tap synchronously.
   const savingRef = useRef(false);
+  const isMounted = useIsMounted();
 
   useNoVerticalSwipes();
   const surface = useCropGestures(photo, setCrop);
@@ -62,7 +64,8 @@ function PhotoCropper({ photo, onDone, encode }: { photo: PickedPhoto; onDone: (
       setSaveFailed(true);
       return;
     }
-    onDone();
+    // After Back the upload can still land; it must not pull the user from wherever they went.
+    if (isMounted()) onDone();
   };
 
   useMainButton({ text: t.avatar.save, onClick: () => void onSave(), loading: isSaving });

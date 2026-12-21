@@ -58,7 +58,9 @@ public readonly record struct ExerciseId(Guid Value)
 
 public readonly record struct AvatarId(Guid Value)
 {
-    public static AvatarId New() => new(Guid.CreateVersion7());
+    // Random, not version 7 like the other ids: this one is the photo's public address, and a
+    // version 7 id would tell anyone who has it when the photo was uploaded.
+    public static AvatarId New() => new(Guid.NewGuid());
     public static AvatarId From(Guid value) => new(value);
     public override string ToString() => Value.ToString();
 }

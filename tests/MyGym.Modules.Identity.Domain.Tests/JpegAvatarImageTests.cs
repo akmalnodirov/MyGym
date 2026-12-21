@@ -79,6 +79,26 @@ public class JpegAvatarImageTests
         JpegAvatarImage.Read(input).Error.Code.ShouldBe(IdentityErrors.AvatarTypeUnsupported);
     }
 
+    // A decoder that trusts the first frame header would size the image from it, not from the
+    // 256 × 256 one checked here.
+    [Fact]
+    public void Rejects_a_second_frame_header_before_the_scan()
+    {
+        var huge = TestJpeg.Segment(0xC0, [8, 0xFF, 0xFF, 0xFF, 0xFF, 1, 1, 0x11, 0]);
+        var input = TestJpeg.Build(extraSegments: [huge]);
+
+        JpegAvatarImage.Read(input).Error.Code.ShouldBe(IdentityErrors.AvatarTypeUnsupported);
+    }
+
+    // DNL redefines the image height after the first scan; a canvas encoder never writes one.
+    [Fact]
+    public void Rejects_a_number_of_lines_segment_after_the_scan()
+    {
+        var input = TestJpeg.Build(afterFirstScan: [TestJpeg.Segment(0xDC, [0xFF, 0xFF])]);
+
+        JpegAvatarImage.Read(input).Error.Code.ShouldBe(IdentityErrors.AvatarTypeUnsupported);
+    }
+
     [Theory]
     [InlineData(255, 256)]
     [InlineData(512, 512)]

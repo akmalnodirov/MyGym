@@ -1,3 +1,5 @@
+import { JPEG_BACKGROUND } from "./encodeAvatar";
+
 /** A photo picked on the phone, decoded and ready to crop. */
 export interface PickedPhoto {
   /** What the encoder draws from: the decoded image, or a smaller copy of a very large one. */
@@ -51,6 +53,9 @@ async function downsize(image: HTMLImageElement, scale: number): Promise<PickedP
   canvas.height = Math.round(image.naturalHeight * scale);
   const context = canvas.getContext("2d");
   if (context === null) throw new Error("No 2D canvas.");
+  // The copy is shown as a JPEG, which would turn transparent pixels black.
+  context.fillStyle = JPEG_BACKGROUND;
+  context.fillRect(0, 0, canvas.width, canvas.height);
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", DOWNSIZED_QUALITY));

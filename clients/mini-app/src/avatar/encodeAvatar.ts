@@ -10,6 +10,8 @@ export type AvatarEncoder = (source: CanvasImageSource, square: SourceSquare) =>
 /** What the server stores: a 256 × 256 baseline JPEG of at most 100 KB. */
 export const AVATAR_SIDE_PX = 256;
 export const AVATAR_MAX_BYTES = 102_400;
+/** JPEG has no transparency: without a background a transparent PNG's comes out black. */
+export const JPEG_BACKGROUND = "#ffffff";
 // Tried in order. A 256 px photo is usually 20–40 KB at 0.85; the lower steps are for noisy ones.
 const JPEG_QUALITIES = [0.85, 0.7, 0.5] as const;
 
@@ -25,6 +27,8 @@ export const encodeAvatar: AvatarEncoder = async (source, square) => {
   if (context === null) throw new Error("No 2D canvas.");
 
   context.imageSmoothingQuality = "high";
+  context.fillStyle = JPEG_BACKGROUND;
+  context.fillRect(0, 0, AVATAR_SIDE_PX, AVATAR_SIDE_PX);
   context.drawImage(source, square.sx, square.sy, square.size, square.size, 0, 0, AVATAR_SIDE_PX, AVATAR_SIDE_PX);
 
   for (const quality of JPEG_QUALITIES) {

@@ -31,7 +31,6 @@ public sealed class JpegAvatarImage
     private const byte HuffmanTables = 0xC4;
     private const byte QuantisationTables = 0xDB;
     private const byte RestartInterval = 0xDD;
-    private const byte NumberOfLines = 0xDC;
     private const int SupportedPrecisionBits = 8;
 
     private JpegAvatarImage(byte[] content, int widthPx, int heightPx)
@@ -101,6 +100,10 @@ public sealed class JpegAvatarImage
 
             if (marker is BaselineFrame or ProgressiveFrame)
             {
+                // One frame, one size: a second header would let a decoder size the image from it.
+                if (frame is not null)
+                    return Unsupported();
+
                 frame = ReadFrame(payload);
                 if (frame is null)
                     return Unsupported();
@@ -162,9 +165,10 @@ public sealed class JpegAvatarImage
     }
 
     // After the first scan a progressive file has more tables and scans, nothing else. Metadata
-    // there is dropped like anywhere else; a second frame header or an unknown marker is refused.
+    // there is dropped like anywhere else; a second frame header or an unknown marker is refused,
+    // and so is DNL, which would redefine the height checked above (a canvas never writes one).
     private static bool IsAllowedBetweenScans(byte marker) =>
-        marker is StartOfScan or HuffmanTables or QuantisationTables or RestartInterval or NumberOfLines
+        marker is StartOfScan or HuffmanTables or QuantisationTables or RestartInterval
             || IsMetadata(marker);
 
     private static (int Width, int Height)? ReadFrame(ReadOnlySpan<byte> payload)

@@ -3,12 +3,19 @@ import { encodeAvatar } from "./encodeAvatar";
 
 const KB = 1024;
 
+let drawing: string[] = [];
+
 function stubCanvas(sizes: number[]): number[] {
   const qualities: number[] = [];
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
-    drawImage: vi.fn(),
+  drawing = [];
+  const context = {
+    fillStyle: "",
     imageSmoothingQuality: "low",
-  } as unknown as CanvasRenderingContext2D);
+    fillRect: (x: number, y: number, width: number, height: number) =>
+      drawing.push(`fill ${context.fillStyle} ${x},${y},${width},${height}`),
+    drawImage: () => drawing.push("draw"),
+  };
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as unknown as CanvasRenderingContext2D);
   vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(function toBlob(callback, _type, quality) {
     qualities.push(quality ?? -1);
     const size = sizes[qualities.length - 1] ?? 0;
@@ -43,3 +50,13 @@ test("gives up when even the lowest quality is too large", async () => {
 
   await expect(encodeAvatar(document.createElement("canvas"), { sx: 0, sy: 0, size: 512 })).rejects.toThrow();
 });
+
+// JPEG has no transparency: a transparent PNG's background would otherwise come out black.
+test("paints a white background under the photo", async () => {
+  stubCanvas([30 * KB]);
+
+  await encodeAvatar(document.createElement("canvas"), { sx: 0, sy: 0, size: 512 });
+
+  expect(drawing).toEqual(["fill #ffffff 0,0,256,256", "draw"]);
+});
+

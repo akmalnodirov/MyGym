@@ -36,7 +36,8 @@ public static class AvatarEndpoints
             if (file is null)
                 return Problem(IdentityErrors.AvatarFileMissing, "Send the photo as a multipart part named 'file'.");
 
-            // Checked before reading, so an oversized part is never buffered.
+            // Checked before copying the part. The form itself is already buffered by now, bounded by
+            // this endpoint's 128 KB request limit and Kestrel's 256 KB cap for every request.
             if (file.Length > JpegAvatarImage.MaxBytes)
                 return Problem(IdentityErrors.AvatarTooLarge, $"An avatar may be at most {JpegAvatarImage.MaxBytes} bytes.");
 
