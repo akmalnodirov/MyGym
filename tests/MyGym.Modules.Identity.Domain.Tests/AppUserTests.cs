@@ -144,6 +144,58 @@ public class AppUserTests
         user.LastSeenAt.ShouldBe(Now.AddHours(5));
     }
 
+    [Fact]
+    public void Keeps_an_https_photo_url()
+    {
+        var user = AppUser.Register(42L, "A", null, null, Now).Value;
+
+        user.SyncTelegramPhoto("https://t.me/i/userpic/320/abc.jpg");
+
+        user.TelegramPhotoUrl.ShouldBe("https://t.me/i/userpic/320/abc.jpg");
+    }
+
+    [Fact]
+    public void Clears_the_photo_url_when_null()
+    {
+        var user = AppUser.Register(42L, "A", null, null, Now, "https://t.me/i/userpic/320/abc.jpg").Value;
+
+        user.SyncTelegramPhoto(null);
+
+        user.TelegramPhotoUrl.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("http://t.me/x.jpg")]
+    [InlineData("/x.jpg")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("")]
+    public void Drops_a_non_https_or_relative_url(string photoUrl)
+    {
+        var user = AppUser.Register(42L, "A", null, null, Now, "https://t.me/i/userpic/320/abc.jpg").Value;
+
+        user.SyncTelegramPhoto(photoUrl);
+
+        user.TelegramPhotoUrl.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Drops_a_url_longer_than_512_characters()
+    {
+        var user = AppUser.Register(42L, "A", null, null, Now).Value;
+
+        user.SyncTelegramPhoto("https://t.me/" + new string('a', 500));
+
+        user.TelegramPhotoUrl.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Register_stores_the_photo_url()
+    {
+        var user = AppUser.Register(42L, "A", null, null, Now, "https://t.me/i/userpic/320/abc.jpg").Value;
+
+        user.TelegramPhotoUrl.ShouldBe("https://t.me/i/userpic/320/abc.jpg");
+    }
+
     private static Result<AthleteProfile> Profile(
         int? birthYear = 1996, int? days = 3, int? minutes = 90, string timeZoneId = "UTC") =>
         AthleteProfile.Create(

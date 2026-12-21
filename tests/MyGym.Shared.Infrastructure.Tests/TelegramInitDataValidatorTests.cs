@@ -209,6 +209,35 @@ public class TelegramInitDataValidatorTests
         result.Error.Code.ShouldBe(AuthErrors.InitDataMalformed);
     }
 
+    // Telegram's user JSON escapes the slashes in photo_url. The signature covers the escaped text,
+    // and the parsed value must come back unescaped.
+    [Fact]
+    public void Reads_photo_url_when_present()
+    {
+        const string userJson =
+            "{\"id\":123456789,\"first_name\":\"Akmal\",\"photo_url\":\"https:\\/\\/t.me\\/i\\/userpic\\/320\\/abc.jpg\"}";
+
+        var result = CreateValidator().Validate(BuildInitDataWithRawUser(userJson));
+
+        result.Value.PhotoUrl.ShouldBe("https://t.me/i/userpic/320/abc.jpg");
+    }
+
+    [Fact]
+    public void A_missing_photo_url_reads_as_null()
+    {
+        CreateValidator().Validate(BuildInitData()).Value.PhotoUrl.ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_non_string_photo_url_reads_as_null_and_sign_in_still_succeeds()
+    {
+        var result = CreateValidator().Validate(
+            BuildInitDataWithRawUser("{\"id\":123456789,\"first_name\":\"Akmal\",\"photo_url\":5}"));
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.PhotoUrl.ShouldBeNull();
+    }
+
     private sealed class FakeTimeProvider(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;

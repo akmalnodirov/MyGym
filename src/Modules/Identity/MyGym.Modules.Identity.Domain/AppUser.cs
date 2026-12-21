@@ -5,6 +5,8 @@ namespace MyGym.Modules.Identity.Domain;
 
 public sealed class AppUser : AggregateRoot<UserId>
 {
+    public const int TelegramPhotoUrlMaxLength = 512;
+
     private AppUser(
         UserId id,
         long telegramUserId,
@@ -29,6 +31,12 @@ public sealed class AppUser : AggregateRoot<UserId>
     public string? LanguageCode { get; private set; }
     public AthleteProfile Profile { get; private set; }
     public AppLanguage AppLanguage { get; private set; }
+
+    /// <summary>
+    /// The Telegram profile photo's address as the latest sign-in reported it, or null when the user
+    /// hides their photo. Kept on the server so others can see it once the app shows other people.
+    /// </summary>
+    public string? TelegramPhotoUrl { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset LastSeenAt { get; private set; }
 
@@ -37,7 +45,8 @@ public sealed class AppUser : AggregateRoot<UserId>
         string firstName,
         string? username,
         string? languageCode,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        string? telegramPhotoUrl = null)
     {
         if (telegramUserId <= 0)
             return Result<AppUser>.Failure(new Error(
@@ -49,6 +58,7 @@ public sealed class AppUser : AggregateRoot<UserId>
                 IdentityErrors.FirstNameRequired, "A first name is required."));
 
         var user = new AppUser(UserId.New(), telegramUserId, trimmed, username, languageCode, now);
+        user.SyncTelegramPhoto(telegramPhotoUrl);
         user.Raise(new AppUserRegistered(user.Id, telegramUserId, now));
         return Result<AppUser>.Success(user);
     }
@@ -66,6 +76,20 @@ public sealed class AppUser : AggregateRoot<UserId>
 
         AppLanguage = language;
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Records the photo address from a sign-in. Anything but an absolute https URL within
+    /// <see cref="TelegramPhotoUrlMaxLength"/> characters is treated as no photo: the value is shown
+    /// in an image tag, so a relative or script URL must never be stored.
+    /// </summary>
+    public void SyncTelegramPhoto(string? photoUrl)
+    {
+        TelegramPhotoUrl = photoUrl is { Length: > 0 and <= TelegramPhotoUrlMaxLength }
+            && Uri.TryCreate(photoUrl, UriKind.Absolute, out var uri)
+            && uri.Scheme == Uri.UriSchemeHttps
+                ? photoUrl
+                : null;
     }
 
     public void TouchLastSeen(DateTimeOffset now)

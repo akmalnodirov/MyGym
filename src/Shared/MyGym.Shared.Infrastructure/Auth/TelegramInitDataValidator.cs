@@ -12,7 +12,8 @@ public sealed record TelegramUserInfo(
     string FirstName,
     string? Username,
     string? LanguageCode,
-    DateTimeOffset AuthDate);
+    DateTimeOffset AuthDate,
+    string? PhotoUrl = null);
 
 public interface ITelegramInitDataValidator
 {
@@ -130,8 +131,13 @@ public sealed class TelegramInitDataValidator(
             if (!TryGetStringProperty(root, "language_code", isOptional: true, out var languageCode))
                 return Fail(AuthErrors.InitDataMalformed, "User payload has a non-string language_code.");
 
+            // The photo is a nicety: an unreadable photo_url reads as no photo rather than failing
+            // the sign-in, because every other field of this launch is still good.
+            if (!TryGetStringProperty(root, "photo_url", isOptional: true, out var photoUrl))
+                photoUrl = null;
+
             return Result<TelegramUserInfo>.Success(new TelegramUserInfo(
-                id, firstName!, username, languageCode, authDate));
+                id, firstName!, username, languageCode, authDate, photoUrl));
         }
         catch (JsonException)
         {

@@ -34,7 +34,7 @@ public sealed class AuthenticateWithTelegramCommandHandler(
         if (user is null)
         {
             var registered = AppUser.Register(
-                info.TelegramUserId, info.FirstName, info.Username, info.LanguageCode, now);
+                info.TelegramUserId, info.FirstName, info.Username, info.LanguageCode, now, info.PhotoUrl);
 
             if (registered.IsFailure)
                 return Result<AuthTokensResponse>.Failure(registered.Error);
@@ -44,6 +44,9 @@ public sealed class AuthenticateWithTelegramCommandHandler(
         }
         else
         {
+            // Only the photo follows Telegram: a user who changes or hides it there sees that here
+            // at the next launch. The name stays what the first sign-in registered.
+            user.SyncTelegramPhoto(info.PhotoUrl);
             user.TouchLastSeen(now);
         }
 
