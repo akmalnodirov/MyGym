@@ -108,8 +108,9 @@ Client (`clients/mini-app`):
     `COM` ("hello"); the result's `Content` contains neither `GPS-SECRET` nor `hello`, still starts
     with `FFD8 FFE0`, ends with `FFD9`, and keeps the scan bytes unchanged.
   - `Rejects_wrong_dimensions`: `Build(255, 256)` and `Build(512, 512)` fail with `avatar.dimensions_invalid`.
-  - `Rejects_more_than_100_KB`: a valid 256 JPEG padded with a 102 400-byte `APP2` fails with
-    `avatar.too_large` (the size check runs on the input, before parsing).
+  - `Rejects_more_than_100_KB`: a valid 256 JPEG followed by raw padding to 102 401 bytes fails
+    with `avatar.too_large` (the size check runs on the input, before parsing; one segment cannot
+    hold 100 KB, its length is 16-bit).
   - `Rejects_non_jpeg_bytes`: a PNG signature, an empty array, and `"FFD8"` alone fail with `avatar.type_unsupported`.
   - `Rejects_unsupported_frames`: SOF `0xC1`, `0xC3` and `components: 4` fail with `avatar.type_unsupported`.
   - `Rejects_a_missing_end_marker`: `trailingEoi: false` fails with `avatar.type_unsupported`.
@@ -158,8 +159,9 @@ Client (`clients/mini-app`):
     `public void SyncTelegramPhoto(string? photoUrl)`, and `Register(..., DateTimeOffset now, string? telegramPhotoUrl = null)`.
 
 - [ ] **Step 1: Write the failing tests.**
-  - Validator: `Reads_photo_url_when_present` (`"photo_url":"https://t.me/i/userpic/320/abc.jpg"` →
-    `PhotoUrl` equals it); `A_missing_photo_url_reads_as_null`; `A_non_string_photo_url_reads_as_null_and_sign_in_still_succeeds`
+  - Validator: `Reads_photo_url_when_present`, signed in the form Telegram really sends, with
+    escaped slashes (`"photo_url":"https:\/\/t.me\/i\/userpic\/320\/abc.jpg"`) → `PhotoUrl` is
+    `https://t.me/i/userpic/320/abc.jpg`; `A_missing_photo_url_reads_as_null`; `A_non_string_photo_url_reads_as_null_and_sign_in_still_succeeds`
     (`"photo_url":5` → success, `PhotoUrl == null`).
   - `AppUser`: `Keeps_an_https_photo_url`; `Clears_the_photo_url_when_null`;
     `Drops_a_non_https_or_relative_or_too_long_url` (`http://t.me/x.jpg`, `/x.jpg`, `javascript:x`,
@@ -226,8 +228,9 @@ Client (`clients/mini-app`):
   `tests/MyGym.IntegrationTests/AvatarEndpointTests.cs`
 - Modify: `Profile.cs` (all three profile handlers), `Program.cs` (DI, map endpoints),
   `Errors/ProblemDetailsMapper.cs`, `tests/MyGym.Api.Tests/ProblemDetailsMapperTests.cs`,
-  `tests/MyGym.IntegrationTests/ApiFixture.cs` (`BuildInitData(..., string? photoUrl = null)`, and the
-  same on `CreateAuthenticatedClientAsync`), `tests/MyGym.IntegrationTests/AccountDeletionTests.cs`,
+  `tests/MyGym.IntegrationTests/ApiFixture.cs` (`BuildInitData(..., string? photoUrl = null)`, emitting
+  the link with escaped slashes as Telegram does, and the same parameter on
+  `CreateAuthenticatedClientAsync`), `tests/MyGym.IntegrationTests/AccountDeletionTests.cs`,
   `tests/MyGym.IntegrationTests/AuthEndpointTests.cs` or `ProfileEndpointTests.cs`
 - Generated: `clients/mini-app/openapi.json`, `clients/mini-app/src/api/generated.ts`
 
@@ -257,6 +260,10 @@ Client (`clients/mini-app`):
   - `Removing_falls_back_to_the_telegram_photo`: sign in with `photoUrl`; upload; `DELETE` → 200,
     `avatar.source == "Telegram"`, `avatar.url` equals the link, `avatar.upload == null`.
   - `Removing_twice_is_fine` (200 both times) and `Without_any_photo_avatar_is_null`.
+  - `Saving_the_profile_keeps_the_avatar` and `Setting_the_language_keeps_the_avatar`: upload, then
+    `PATCH /api/me` (and `PUT /api/me/app-language`); the response's `avatar.source == "Uploaded"`.
+    The client writes these responses straight into its profile cache, so a missing `avatar` would
+    make the photo vanish.
   - Rejections, each with its `errorCode`: no `file` part → 400 `avatar.file_missing`; a PNG → 415
     `avatar.type_unsupported`; 128 × 128 → 422 `avatar.dimensions_invalid`; 101 KB → 413 `avatar.too_large`.
   - `An_unknown_or_malformed_avatar_id_is_404`.
@@ -305,9 +312,14 @@ Client (`clients/mini-app`):
     write the returned profile into `qk.profile()` in the mutation's own `onSuccess`.
   - `initialsOf(firstName: string, locale: string): string` — the first code point, upper-cased with `toLocaleUpperCase(locale)`.
   - `<Avatar url={string | null} firstName={string} size={number} />`.
-  - `PickedPhotoProvider` / `usePickedPhoto(): { photo: HTMLImageElement | null; setPhoto(photo: HTMLImageElement | null): void }`.
-  - `loadPhoto(file: File): Promise<HTMLImageElement>` in `src/avatar/loadPhoto.ts` (object URL +
-    `img.decode()`, then downsized per Review Focus 1); rejects when the WebView cannot decode it.
+  - `interface PickedPhoto { source: CanvasImageSource; width: number; height: number; displayUrl: string }`
+    — `source` is what the encoder draws from, `displayUrl` what the crop screen shows.
+  - `PickedPhotoProvider` / `usePickedPhoto(): { photo: PickedPhoto | null; setPhoto(photo: PickedPhoto | null): void }`;
+    clearing revokes `displayUrl` when it is an object URL.
+  - `loadPhoto(file: File): Promise<PickedPhoto>` in `src/avatar/loadPhoto.ts` (object URL +
+    `img.decode()`; a photo over 2048 px on its longest side is redrawn onto a canvas at most
+    2048 px, which becomes `source` and, via `toBlob`, `displayUrl` — Review Focus 1); rejects when
+    the WebView cannot decode it.
   - Catalogue namespace `avatar`: `changePhoto`, `remove`, `cropTitle`, `save`, `cannotOpen`,
     `uploadFailed`, `removeFailed`, `zoom` ("Zoom" / "Kattalashtirish" / "Масштаб"), `photoLabel`
     ("Profile photo" / "Profil rasmi" / "Фото профиля"); the four upload codes in `errors`, each
@@ -372,19 +384,23 @@ Client (`clients/mini-app`):
 **Files:**
 - Create: `clients/mini-app/src/avatar/encodeAvatar.ts`, `CropScreen.tsx`, `CropScreen.test.tsx`
 - Modify: `src/routes.tsx` (`profile/photo` route; `parentOf` already maps `/profile/*` to Profile),
+  `src/telegram/runtime.ts` and `fake-runtime.ts` (`setVerticalSwipesEnabled(enabled: boolean)`:
+  calls `disableVerticalSwipes()` / `enableVerticalSwipes()` when the member exists and
+  `isVersionAtLeast("7.7")`, the same gating as the colour setters),
   `src/profile/ProfileScreen.tsx` (a `photoSaved` notice), `src/avatar/avatar.css`
 
 **Interfaces:**
 - Consumes: Task 5's `usePickedPhoto`, `useUploadAvatar`; Task 6's geometry.
 - Produces:
-  - `type AvatarEncoder = (photo: CanvasImageSource, square: { sx: number; sy: number; size: number }) => Promise<Blob>;`
+  - `type AvatarEncoder = (source: CanvasImageSource, square: { sx: number; sy: number; size: number }) => Promise<Blob>;`
   - `encodeAvatar: AvatarEncoder` — draws to a 256 × 256 canvas and tries qualities 0.85, 0.7, 0.5
     until `blob.size ≤ 102_400`, else rejects.
   - `<CropScreen onDone={() => void} encode?: AvatarEncoder />` (default `encodeAvatar`).
   - `ProfileRoute` passes `photoSaved` from `location.state` so Profile shows its "Saved" notice.
 
 - [ ] **Step 1: Write the failing tests** in `CropScreen.test.tsx` (stub `encode` resolving a small `Blob`;
-  a fake `HTMLImageElement` with `naturalWidth`/`naturalHeight`):
+  a fake `PickedPhoto` with `width`/`height` and a data-URL `displayUrl`):
+  - `vertical swipes are off on the crop screen and back on after` (the fake runtime records it).
   - `Save uploads the encoded square and returns to Profile with the notice`.
   - `a second Save while uploading sends nothing` — Review Focus 4 (MSW counts one `PUT`).
   - `an upload failure keeps the crop and shows uploadFailed; Save again retries`.
@@ -396,7 +412,10 @@ Client (`clients/mini-app`):
 - [ ] **Step 2: Run, expect failure.** `npm test -- CropScreen encodeAvatar` → fail.
 - [ ] **Step 3: Implement** per spec §2.2: the photo as an absolutely positioned `<img>` (or canvas)
   transformed by the crop, a dimmed overlay with a transparent circle (a large `box-shadow` on a
-  round element), pointer events for drag and two-pointer pinch (`setPointerCapture`), `wheel` for
+  round element), `touch-action: none` on the crop surface (without it the WebView takes the gesture
+  and fires `pointercancel`), Telegram's vertical swipes disabled while the screen is open (so
+  dragging the photo down does not minimise the app), pointer events for drag and two-pointer pinch
+  (`setPointerCapture`), `wheel` for
   desktop zoom, an `<input type="range" aria-label={t.avatar.zoom}>`; `useMainButton` with
   `loading: upload.isPending`; `onClick` ignores taps while pending; `useBackButton` is the shell's.
   `encode` is not called until Save. Revoke object URLs when the photo is cleared.
@@ -430,7 +449,11 @@ Client (`clients/mini-app`):
 - [ ] **Step 2: Screenshots** at 390 × 844, light and dark, uz/ru/en: Profile with each of the three
   avatar states, and the crop screen. Check by hand in the dev build with a 12 MP+ JPEG that the crop
   screen opens and saves (Review Focus 1). Send them to the owner for approval.
+- [ ] **Step 2b: A real-phone check, by the owner, inside Telegram** (spec: option B "needs a check
+  on a real phone"): the picker opens, drag and pinch move the photo, dragging down does not close
+  the app, Save lands. If it is not done before the deploy, HANDOFF records it as unverified.
 - [ ] **Step 3: Ask before deploying.** Both images (the API has a migration); Phase 1 ships with it.
   Check the server's free disk first.
-- [ ] **Step 4: Docs.** HANDOFF (state, test counts, release notes, the total-storage watch item),
+- [ ] **Step 4: Docs.** HANDOFF (state, test counts, release notes, the total-storage watch item, and
+  that image fetches share the per-IP bucket of follow-up 7, which must be fixed before a feed),
   the roadmap's status column; commit and push; give the owner the Phase 3 prompt.
