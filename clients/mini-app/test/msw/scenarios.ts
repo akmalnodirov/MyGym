@@ -1,7 +1,9 @@
 import { http, HttpResponse, type HttpHandler } from "msw";
 import type { components } from "../../src/api/generated";
 import * as fx from "./fixtures";
+import type { PickedPhoto } from "../../src/avatar/loadPhoto";
 import { mockProfile } from "./handlers";
+import { drawLandscape, drawPortrait, toJpegBytes } from "./samplePhotos";
 
 type DayOfWeek = Exclude<components["schemas"]["DayOfWeek"], null>;
 type ProgramDay = components["schemas"]["ProgramDayResponse"];
@@ -21,7 +23,37 @@ export const SCENARIOS = [
   "live-session",
   "long-names",
   "error",
+  "avatar-uploaded",
+  "avatar-telegram",
+  "avatar-none",
+  "crop",
 ] as const;
+
+const SAMPLE_AVATAR_ID = "0198f6a0-0000-7000-8000-00000000a001";
+const SAMPLE_AVATAR_URL = `/api/avatars/${SAMPLE_AVATAR_ID}`;
+// A real-looking Telegram photo link; the mock worker answers it, so nothing leaves the machine.
+const SAMPLE_TELEGRAM_PHOTO_URL = "https://t.me/i/userpic/320/mygym-sample.jpg";
+const SAMPLE_AVATAR_SIDE_PX = 256;
+const SAMPLE_LANDSCAPE = { width: 1600, height: 1200 };
+
+function profileWithAvatar(avatar: components["schemas"]["AvatarResponse"] | null): HttpHandler {
+  return http.get("/api/me", () => HttpResponse.json({ ...mockProfile(), avatar }));
+}
+
+function samplePortrait(): HttpResponse<ArrayBuffer> | Promise<HttpResponse<ArrayBuffer>> {
+  return toJpegBytes(drawPortrait(SAMPLE_AVATAR_SIDE_PX)).then(
+    (bytes) => new HttpResponse(bytes, { headers: { "content-type": "image/jpeg" } }),
+  );
+}
+
+/** The photo the `crop` scenario opens the crop screen with; null for every other scenario. */
+export async function scenarioPickedPhoto(scenario: string | null): Promise<PickedPhoto | null> {
+  if (scenario !== "crop") return null;
+  const canvas = drawLandscape(SAMPLE_LANDSCAPE.width, SAMPLE_LANDSCAPE.height);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+  if (blob === null) throw new Error("Could not encode the sample photo.");
+  return { source: canvas, ...SAMPLE_LANDSCAPE, displayUrl: URL.createObjectURL(blob) };
+}
 
 const WEEKDAYS: DayOfWeek[] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MS_PER_MINUTE = 60_000;
@@ -122,6 +154,28 @@ export function scenarioHandlers(scenario: string | null): HttpHandler[] {
           });
         }),
       ];
+    case "avatar-uploaded":
+      return [
+        profileWithAvatar({
+          source: "Uploaded",
+          url: SAMPLE_AVATAR_URL,
+          upload: {
+            id: SAMPLE_AVATAR_ID,
+            url: SAMPLE_AVATAR_URL,
+            fileName: "avatar.jpg",
+            contentType: "image/jpeg",
+            sizeBytes: 24_000,
+          },
+        }),
+        http.get(SAMPLE_AVATAR_URL, samplePortrait),
+      ];
+    case "avatar-telegram":
+      return [
+        profileWithAvatar({ source: "Telegram", url: SAMPLE_TELEGRAM_PHOTO_URL, upload: null }),
+        http.get(SAMPLE_TELEGRAM_PHOTO_URL, samplePortrait),
+      ];
+    case "avatar-none":
+      return [profileWithAvatar(null)];
     case "error":
       return [
         http.get("/api/programs", () =>

@@ -12,9 +12,15 @@ const PickedPhotoContext = createContext<PickedPhotoValue | null>(null);
  * Hands the photo picked on Profile to the crop screen. It is held in memory only: a reload on the
  * crop screen finds nothing and goes back to Profile.
  */
-export function PickedPhotoProvider({ children }: { children: ReactNode }) {
-  const [photo, setPhotoState] = useState<PickedPhoto | null>(null);
-  const current = useRef<PickedPhoto | null>(null);
+export function PickedPhotoProvider({
+  children,
+  initialPhoto = null,
+}: {
+  children: ReactNode;
+  initialPhoto?: PickedPhoto | null;
+}) {
+  const [photo, setPhotoState] = useState<PickedPhoto | null>(initialPhoto);
+  const current = useRef<PickedPhoto | null>(initialPhoto);
 
   const setPhoto = useCallback((next: PickedPhoto | null) => {
     const previous = current.current;

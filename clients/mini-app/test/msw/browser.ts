@@ -1,6 +1,6 @@
 import { setupWorker } from "msw/browser";
 import { handlers, setMockAppLanguage } from "./handlers";
-import { scenarioHandlers } from "./scenarios";
+import { scenarioHandlers, scenarioPickedPhoto as pickedPhotoFor } from "./scenarios";
 import { isLocale, toAppLanguage } from "../../src/i18n/languages";
 import { storeLocale } from "../../src/i18n/languageStore";
 
@@ -16,3 +16,8 @@ if (isLocale(lang)) {
 
 // Scenario handlers come first, so they win over the defaults they override.
 export const worker = setupWorker(...scenarioHandlers(params.get("scenario")), ...handlers);
+
+/** The photo the `crop` scenario opens the crop screen with; null for every other scenario. */
+export function scenarioPickedPhoto(): ReturnType<typeof pickedPhotoFor> {
+  return pickedPhotoFor(params.get("scenario"));
+}

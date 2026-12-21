@@ -24,9 +24,11 @@ function showLaunchMessage(root: HTMLElement, message: string): void {
 async function start(): Promise<void> {
   // Mocks are opt-in and dynamically imported, so no handler, fixture or worker reaches the
   // production bundle. Run with VITE_USE_MSW=1 to serve the app from fixtures.
+  let initialPickedPhoto = null;
   if (import.meta.env.VITE_USE_MSW === "1") {
-    const { worker } = await import("../test/msw/browser");
+    const { worker, scenarioPickedPhoto } = await import("../test/msw/browser");
     await worker.start({ onUnhandledFrame: "warn" });
+    initialPickedPhoto = await scenarioPickedPhoto();
   }
 
   const root = document.getElementById("root");
@@ -52,7 +54,7 @@ async function start(): Promise<void> {
 
   createRoot(root).render(
     <StrictMode>
-      <App runtime={runtime} />
+      <App runtime={runtime} initialPickedPhoto={initialPickedPhoto} />
     </StrictMode>,
   );
 }

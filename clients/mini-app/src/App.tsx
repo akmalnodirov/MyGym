@@ -5,6 +5,7 @@ import { createQueryClient } from "./api/queryClient";
 import { AuthProvider } from "./auth/AuthProvider";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { LanguageSync } from "./i18n/useLanguageSync";
+import type { PickedPhoto } from "./avatar/loadPhoto";
 import { PickedPhotoProvider } from "./avatar/PickedPhotoProvider";
 import { ProfileDraftProvider } from "./profile/ProfileDraftProvider";
 import { PendingSetIdsProvider } from "./session/PendingSetIdsProvider";
@@ -30,13 +31,17 @@ import { routes } from "./routes";
  *     screen, which is another route.
  *
  * `initialEntries` exists for tests, which need a memory router rather than the browser's history.
+ * `initialPickedPhoto` exists for the development mocks' `crop` scenario, which opens the crop
+ * screen with a sample photo; only the mock bootstrap passes it.
  */
 export function App({
   runtime,
   initialEntries,
+  initialPickedPhoto = null,
 }: {
   runtime: TelegramRuntime;
   initialEntries?: string[];
+  initialPickedPhoto?: PickedPhoto | null;
 }) {
   const queryClient = useMemo(() => createQueryClient(), []);
   const router = useMemo(
@@ -56,7 +61,7 @@ export function App({
             <RestTimerProvider>
               <PendingSetIdsProvider>
                 <ProfileDraftProvider>
-                  <PickedPhotoProvider>
+                  <PickedPhotoProvider initialPhoto={initialPickedPhoto}>
                     <RouterProvider router={router} />
                   </PickedPhotoProvider>
                 </ProfileDraftProvider>

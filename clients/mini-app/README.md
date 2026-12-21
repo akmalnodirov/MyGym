@@ -55,6 +55,10 @@ never reach the production bundle.
 | `live-session` | A workout with one set logged; open `/sessions/<id>` and log a set to see the rest timer |
 | `long-names` | Long exercise names, pounds and four-digit weights |
 | `error` | The programs request fails |
+| `avatar-uploaded` | Profile with an uploaded photo, so **Remove** shows; open `/profile` |
+| `avatar-telegram` | Profile with the Telegram photo; open `/profile` |
+| `avatar-none` | Profile with no photo: the initial on a tinted circle; open `/profile` |
+| `crop` | The crop screen with a sample landscape; open `/profile/photo` |
 
 #### Language: `&lang=`
 
@@ -62,6 +66,9 @@ Add `lang=uz`, `lang=ru` or `lang=en` to open the mocks in that language, for ex
 `/?scenario=today&lang=ru`. It sets both the language stored on the device and the mock profile's
 `appLanguage`, because the server's value wins once the profile loads. Without it, the mock profile is
 English. The Language and Timezone pages are `/profile/language` and `/profile/timezone`.
+
+In the mocks, **Change photo** and **Save** work end to end: the uploaded photo is kept in memory
+and served back, until the page is reloaded.
 
 ### Against a real local API
 
