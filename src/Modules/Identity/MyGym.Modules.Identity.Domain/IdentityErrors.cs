@@ -13,6 +13,11 @@ public static class IdentityErrors
     public const string WeightUnitInvalid = "profile.weight_unit_invalid";
     public const string ExperienceLevelInvalid = "profile.experience_level_invalid";
     public const string AppLanguageInvalid = "profile.app_language_invalid";
+    public const string AvatarFileMissing = "avatar.file_missing";
+    public const string AvatarTooLarge = "avatar.too_large";
+    public const string AvatarTypeUnsupported = "avatar.type_unsupported";
+    public const string AvatarDimensionsInvalid = "avatar.dimensions_invalid";
+    public const string AvatarNotFound = "avatar.not_found";
 
     // RULING R26 precedent: points at the single definition in the published contract (Domain
     // already references Contracts) instead of redeclaring the literal, so Domain and

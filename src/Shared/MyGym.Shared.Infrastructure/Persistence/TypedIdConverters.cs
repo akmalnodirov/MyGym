@@ -12,6 +12,7 @@ public sealed class SessionIdConverter() : ValueConverter<SessionId, Guid>(id =>
 public sealed class SessionExerciseIdConverter() : ValueConverter<SessionExerciseId, Guid>(id => id.Value, v => SessionExerciseId.From(v));
 public sealed class LoggedSetIdConverter() : ValueConverter<LoggedSetId, Guid>(id => id.Value, v => LoggedSetId.From(v));
 public sealed class ExerciseIdConverter() : ValueConverter<ExerciseId, Guid>(id => id.Value, v => ExerciseId.From(v));
+public sealed class AvatarIdConverter() : ValueConverter<AvatarId, Guid>(id => id.Value, v => AvatarId.From(v));
 
 public static class TypedIdConventions
 {
@@ -26,5 +27,6 @@ public static class TypedIdConventions
         builder.Properties<SessionExerciseId>().HaveConversion<SessionExerciseIdConverter>();
         builder.Properties<LoggedSetId>().HaveConversion<LoggedSetIdConverter>();
         builder.Properties<ExerciseId>().HaveConversion<ExerciseIdConverter>();
+        builder.Properties<AvatarId>().HaveConversion<AvatarIdConverter>();
     }
 }

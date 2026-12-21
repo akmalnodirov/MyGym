@@ -55,3 +55,10 @@ public readonly record struct ExerciseId(Guid Value)
     public static ExerciseId From(Guid value) => new(value);
     public override string ToString() => Value.ToString();
 }
+
+public readonly record struct AvatarId(Guid Value)
+{
+    public static AvatarId New() => new(Guid.CreateVersion7());
+    public static AvatarId From(Guid value) => new(value);
+    public override string ToString() => Value.ToString();
+}
