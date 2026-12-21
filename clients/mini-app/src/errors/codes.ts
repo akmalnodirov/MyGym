@@ -69,6 +69,10 @@ const CODES: Record<string, CodeEntry> = {
   "profile.session_minutes_out_of_bounds": { recovery: "none" },
   "profile.experience_level_invalid": { recovery: "none" },
   "profile.app_language_invalid": { recovery: "none" },
+  "avatar.file_missing": { recovery: "none" },
+  "avatar.too_large": { recovery: "none" },
+  "avatar.type_unsupported": { recovery: "none" },
+  "avatar.dimensions_invalid": { recovery: "none" },
 };
 
 /**

@@ -21,6 +21,7 @@ import { HistoryScreen } from "./history/HistoryScreen";
 import { ProfileScreen } from "./profile/ProfileScreen";
 import { LanguageScreen } from "./profile/LanguageScreen";
 import { TimezoneScreen } from "./profile/TimezoneScreen";
+import { CropScreen } from "./avatar/CropScreen";
 
 /** The top-level screens. Each is a tab: no Back button, and switching between them never stacks. */
 export const TAB_ROOTS = ["/", "/history", "/profile"] as const;
@@ -147,6 +148,7 @@ function ProfileRoute() {
     <ProfileScreen
       onOpenLanguage={() => void navigate("/profile/language")}
       onOpenTimezone={() => void navigate("/profile/timezone")}
+      onOpenCrop={() => void navigate("/profile/photo")}
     />
   );
 }
@@ -181,6 +183,7 @@ export const routes: RouteObject[] = [
       { path: "profile", element: <ProfileRoute /> },
       { path: "profile/language", element: <LanguageRoute /> },
       { path: "profile/timezone", element: <TimezoneRoute /> },
+      { path: "profile/photo", element: <CropScreen /> },
       // Telegram can open the Mini App on a start-parameter path we do not serve; land on Today
       // rather than on nothing.
       { path: "*", element: <Navigate to="/" replace /> },

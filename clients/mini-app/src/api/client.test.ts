@@ -45,6 +45,22 @@ describe("createApiClient", () => {
     expect(error.title).toBe("A workout is already in progress.");
   });
 
+  test("sends FormData as the body without a JSON content type", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(ok({}));
+    vi.stubGlobal("fetch", fetchMock);
+    const client = createApiClient({ baseUrl: "/api", getToken: () => "t", onUnauthorized: noRefresh });
+    const form = new FormData();
+    form.append("file", new Blob(["x"], { type: "image/jpeg" }), "avatar.jpg");
+
+    await client.request("/me/avatar", { method: "PUT", formData: form });
+
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(init.body).toBe(form);
+    // The browser writes multipart's content type with its boundary; setting one would break it.
+    expect(new Headers(init.headers).get("content-type")).toBeNull();
+    expect(new Headers(init.headers).get("authorization")).toBe("Bearer t");
+  });
+
   test("survives a non-2xx whose body is not JSON", async () => {
     vi.stubGlobal(
       "fetch",

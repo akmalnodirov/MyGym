@@ -5,6 +5,7 @@ import { createQueryClient } from "./api/queryClient";
 import { AuthProvider } from "./auth/AuthProvider";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { LanguageSync } from "./i18n/useLanguageSync";
+import { PickedPhotoProvider } from "./avatar/PickedPhotoProvider";
 import { ProfileDraftProvider } from "./profile/ProfileDraftProvider";
 import { PendingSetIdsProvider } from "./session/PendingSetIdsProvider";
 import { RestTimerProvider } from "./session/RestTimerProvider";
@@ -25,6 +26,8 @@ import { routes } from "./routes";
  *     remount. An id lost mid-flight would let a re-tap create a duplicate set.
  *   - `ProfileDraftProvider` sits above the router too, so unsaved Profile edits survive the
  *     Language and Timezone pages and a switch to another tab.
+ *   - `PickedPhotoProvider` sits above the router, so the photo picked on Profile reaches the crop
+ *     screen, which is another route.
  *
  * `initialEntries` exists for tests, which need a memory router rather than the browser's history.
  */
@@ -53,7 +56,9 @@ export function App({
             <RestTimerProvider>
               <PendingSetIdsProvider>
                 <ProfileDraftProvider>
-                  <RouterProvider router={router} />
+                  <PickedPhotoProvider>
+                    <RouterProvider router={router} />
+                  </PickedPhotoProvider>
                 </ProfileDraftProvider>
               </PendingSetIdsProvider>
             </RestTimerProvider>

@@ -1,0 +1,79 @@
+/* ── Avatar ───────────────────────────────────────────────────────────── */
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--surface-2);
+}
+
+/* The accent on its own tint, as the tinted button: a darker shade in light mode keeps 4.5:1. */
+.avatar--initials {
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+}
+
+:root:not([data-scheme="dark"]) .avatar--initials {
+  color: color-mix(in srgb, var(--accent) 75%, #000000);
+}
+
+/* ── The Profile card ─────────────────────────────────────────────────── */
+.profile-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-6);
+  padding: var(--space-5) var(--space-4) var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  text-align: center;
+}
+
+.profile-card .avatar {
+  margin-bottom: var(--space-2);
+}
+
+.profile-card__name {
+  margin: 0;
+  font: var(--text-title);
+  overflow-wrap: anywhere;
+}
+
+.profile-card__username {
+  margin: 0;
+  color: var(--text-2);
+  font: var(--text-subhead);
+}
+
+.profile-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.profile-card .banner {
+  margin-top: var(--space-2);
+  width: 100%;
+}
+
+.button--plain {
+  background: transparent;
+  color: var(--accent);
+}
+
+:root:not([data-scheme="dark"]) .button--plain {
+  color: color-mix(in srgb, var(--accent) 75%, #000000);
+}
+
+.button--destructive,
+:root:not([data-scheme="dark"]) .button--destructive {
+  color: var(--danger);
+}

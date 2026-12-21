@@ -139,6 +139,17 @@ export const uz: Messages = {
     minutesPerSession: "Bir mashg'ulot, daqiqa",
     timeZone: "Vaqt mintaqasi",
   },
+  avatar: {
+    changePhoto: "Rasmni o'zgartirish",
+    remove: "O'chirish",
+    cropTitle: "Rasmni joylashtiring",
+    save: "Saqlash",
+    cannotOpen: "Bu rasmni ochib bo'lmadi. Boshqasini tanlang.",
+    uploadFailed: "Rasm saqlanmadi. Qayta urinib ko'ring.",
+    removeFailed: "Rasm o'chirilmadi. Qayta urinib ko'ring.",
+    zoom: "Kattalashtirish",
+    photoLabel: "Profil rasmi",
+  },
   timezone: {
     search: "Qidirish",
     suggested: "Tavsiya",
@@ -176,5 +187,9 @@ export const uz: Messages = {
     "profile.session_minutes_out_of_bounds": "Mashg'ulot davomiyligi 20 dan 240 daqiqagacha bo'lishi kerak.",
     "profile.experience_level_invalid": "Ro'yxatdan tajriba darajasini tanlang.",
     "profile.app_language_invalid": "Ro'yxatdan tilni tanlang.",
+    "avatar.file_missing": "Rasm saqlanmadi. Qayta urinib ko'ring.",
+    "avatar.too_large": "Rasm saqlanmadi. Qayta urinib ko'ring.",
+    "avatar.type_unsupported": "Rasm saqlanmadi. Qayta urinib ko'ring.",
+    "avatar.dimensions_invalid": "Rasm saqlanmadi. Qayta urinib ko'ring.",
   },
 };

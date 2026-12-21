@@ -146,6 +146,17 @@ export const en = {
     minutesPerSession: "Minutes per session",
     timeZone: "Time zone",
   },
+  avatar: {
+    changePhoto: "Change photo",
+    remove: "Remove",
+    cropTitle: "Move and scale",
+    save: "Save",
+    cannotOpen: "This photo can't be opened. Choose another.",
+    uploadFailed: "The photo wasn't saved. Try again.",
+    removeFailed: "The photo wasn't removed. Try again.",
+    zoom: "Zoom",
+    photoLabel: "Profile photo",
+  },
   timezone: {
     search: "Search",
     suggested: "Suggested",
@@ -183,6 +194,10 @@ export const en = {
     "profile.session_minutes_out_of_bounds": "Session length must be between 20 and 240 minutes.",
     "profile.experience_level_invalid": "Choose an experience level from the list.",
     "profile.app_language_invalid": "Choose a language from the list.",
+    "avatar.file_missing": "The photo wasn't saved. Try again.",
+    "avatar.too_large": "The photo wasn't saved. Try again.",
+    "avatar.type_unsupported": "The photo wasn't saved. Try again.",
+    "avatar.dimensions_invalid": "The photo wasn't saved. Try again.",
   },
 };
 

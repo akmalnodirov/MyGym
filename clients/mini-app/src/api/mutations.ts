@@ -308,3 +308,39 @@ export function useAppLanguageSaveFailed(): boolean {
   // Not .at(-1): iOS 15.0–15.3 and Chrome 91, within TanStack Query's own floor, lack it.
   return statuses[statuses.length - 1] === "error";
 }
+
+/** The name the uploaded part carries; the server ignores it and stores every photo as JPEG. */
+const AVATAR_FILE_NAME = "avatar.jpg";
+
+/**
+ * PUT /api/me/avatar with the cropped 256 × 256 JPEG. The profile cache is written in the mutation's
+ * own `onSuccess`, not a `mutate()` callback, because the crop screen leaves as soon as it lands.
+ */
+export function useUploadAvatar(): UseMutationResult<Profile, ApiError, Blob> {
+  const api = useApi();
+  const queryClient = useQueryClient();
+
+  return useMutation<Profile, ApiError, Blob>({
+    mutationFn: (jpeg) => {
+      const form = new FormData();
+      form.append("file", jpeg, AVATAR_FILE_NAME);
+      return api.request<Profile>("/me/avatar", { method: "PUT", formData: form });
+    },
+    onSuccess: (profile) => {
+      queryClient.setQueryData(qk.profile(), profile);
+    },
+  });
+}
+
+/** DELETE /api/me/avatar: back to the Telegram photo, or initials. */
+export function useRemoveAvatar(): UseMutationResult<Profile, ApiError, void> {
+  const api = useApi();
+  const queryClient = useQueryClient();
+
+  return useMutation<Profile, ApiError, void>({
+    mutationFn: () => api.request<Profile>("/me/avatar", { method: "DELETE" }),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(qk.profile(), profile);
+    },
+  });
+}

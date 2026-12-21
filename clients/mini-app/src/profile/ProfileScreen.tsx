@@ -6,6 +6,7 @@ import { messageFor } from "../errors/codes";
 import { useT } from "../i18n/I18nProvider";
 import { LANGUAGE_NAMES } from "../i18n/languages";
 import { useMainButton } from "../telegram/useMainButton";
+import { ProfileCard } from "../avatar/ProfileCard";
 import { ErrorBanner } from "../ui/ErrorBanner";
 import { ListGroup } from "../ui/ListGroup";
 import { ListRow } from "../ui/ListRow";
@@ -31,9 +32,11 @@ const numberOrNull = (value: string): number | null => {
 export function ProfileScreen({
   onOpenLanguage,
   onOpenTimezone,
+  onOpenCrop,
 }: {
   onOpenLanguage: () => void;
   onOpenTimezone: () => void;
+  onOpenCrop: () => void;
 }) {
   const { t, locale } = useT();
   const profile = useProfile();
@@ -108,7 +111,7 @@ export function ProfileScreen({
     );
   }
 
-  if (draft === null) {
+  if (draft === null || profile.data === undefined) {
     return (
       <div className="screen">
         {header}
@@ -128,6 +131,8 @@ export function ProfileScreen({
   return (
     <div className="screen">
       {header}
+
+      <ProfileCard profile={profile.data} onOpenCrop={onOpenCrop} />
 
       {update.error === null ? null : <ErrorBanner message={messageFor(update.error.errorCode, t)} />}
       {languageSaveFailed ? <ErrorBanner message={t.profile.languageNotSaved} /> : null}

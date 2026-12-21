@@ -5,6 +5,8 @@ export type TokenSource = () => string | null;
 export interface ApiRequestInit extends Omit<RequestInit, "body"> {
   /** Serialised as the request body with an `application/json` content type. */
   json?: unknown;
+  /** Sent as a multipart body; the browser sets the content type with its boundary. */
+  formData?: FormData;
 }
 
 export interface ApiClient {
@@ -71,6 +73,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
     const result: RequestInit = { ...init, headers };
     delete (result as { json?: unknown }).json;
+    delete (result as { formData?: FormData }).formData;
+
+    if (init?.formData !== undefined) result.body = init.formData;
 
     if (init?.json !== undefined) {
       headers.set("content-type", "application/json");

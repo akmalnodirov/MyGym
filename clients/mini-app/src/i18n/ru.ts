@@ -147,6 +147,17 @@ export const ru: Messages = {
     minutesPerSession: "Минут на тренировку",
     timeZone: "Часовой пояс",
   },
+  avatar: {
+    changePhoto: "Изменить фото",
+    remove: "Удалить",
+    cropTitle: "Переместите и масштабируйте",
+    save: "Сохранить",
+    cannotOpen: "Не удалось открыть фото. Выберите другое.",
+    uploadFailed: "Не удалось сохранить фото. Попробуйте ещё раз.",
+    removeFailed: "Не удалось удалить фото. Попробуйте ещё раз.",
+    zoom: "Масштаб",
+    photoLabel: "Фото профиля",
+  },
   timezone: {
     search: "Поиск",
     suggested: "Рекомендуем",
@@ -184,5 +195,9 @@ export const ru: Messages = {
     "profile.session_minutes_out_of_bounds": "Длительность тренировки должна быть от 20 до 240 минут.",
     "profile.experience_level_invalid": "Выберите уровень опыта из списка.",
     "profile.app_language_invalid": "Выберите язык из списка.",
+    "avatar.file_missing": "Не удалось сохранить фото. Попробуйте ещё раз.",
+    "avatar.too_large": "Не удалось сохранить фото. Попробуйте ещё раз.",
+    "avatar.type_unsupported": "Не удалось сохранить фото. Попробуйте ещё раз.",
+    "avatar.dimensions_invalid": "Не удалось сохранить фото. Попробуйте ещё раз.",
   },
 };
