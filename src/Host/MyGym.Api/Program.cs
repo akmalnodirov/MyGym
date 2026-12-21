@@ -72,6 +72,9 @@ builder.Services.AddScoped<IQueryHandler<GetProfileQuery, ProfileResponse>, GetP
 builder.Services.AddScoped<ICommandHandler<UpdateProfileCommand, ProfileResponse>, UpdateProfileCommandHandler>();
 builder.Services.AddScoped<ICommandHandler<SetAppLanguageCommand, ProfileResponse>, SetAppLanguageCommandHandler>();
 builder.Services.AddScoped<ICommandHandler<DeleteAccountCommand>, DeleteAccountCommandHandler>();
+builder.Services.AddScoped<ICommandHandler<UploadAvatarCommand, ProfileResponse>, UploadAvatarCommandHandler>();
+builder.Services.AddScoped<ICommandHandler<RemoveAvatarCommand, ProfileResponse>, RemoveAvatarCommandHandler>();
+builder.Services.AddScoped<IQueryHandler<GetAvatarImageQuery, AvatarImageResponse>, GetAvatarImageQueryHandler>();
 
 // Task 12: program authoring and the day preview.
 builder.Services.AddScoped<ICommandHandler<CreateProgramCommand, ProgramResponse>, CreateProgramCommandHandler>();
@@ -268,6 +271,7 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous().
 // Auth and profile endpoints (Task 11). Tasks 12-14 append their own MapXEndpoints() calls here.
 app.MapAuthEndpoints();
 app.MapProfileEndpoints();
+app.MapAvatarEndpoints();
 
 // Program authoring and the day preview; exercise search (Task 12).
 app.MapProgramEndpoints();

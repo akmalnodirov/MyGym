@@ -4,6 +4,51 @@
  */
 
 export interface paths {
+    "/api/avatars/{avatarId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A profile photo: image/jpeg, 256 × 256, cached permanently. 404 for an unknown or replaced id. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    avatarId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/exercises": {
         parameters: {
             query?: never;
@@ -229,6 +274,122 @@ export interface paths {
         };
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Uploads or replaces the signed-in user's profile photo. multipart/form-data with one part named `file`: a JPEG of exactly 256 × 256 pixels and at most 102400 bytes. The type is checked from the bytes, and metadata (EXIF, comments) is removed before storing. Each upload gets a new id and a new image address; the previous address then answers 404. Returns the updated profile. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        file?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProfileResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Payload Too Large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unsupported Media Type */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** @description Removes the uploaded profile photo; the Telegram photo, if any, shows again. Removing when there is none is not an error. Returns the updated profile. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProfileResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -909,6 +1070,22 @@ export interface components {
             /** Format: date-time */
             accessTokenExpiresAt: string;
         };
+        AvatarResponse: {
+            source: components["schemas"]["AvatarSource"];
+            url: string;
+            upload: null | components["schemas"]["AvatarUploadResponse"];
+        };
+        /** @enum {unknown} */
+        AvatarSource: "Uploaded" | "Telegram";
+        AvatarUploadResponse: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            fileName: string;
+            contentType: string;
+            /** Format: int32 */
+            sizeBytes: number;
+        };
         /** @enum {unknown} */
         DayOfWeek: "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday" | null;
         DayPreviewResponse: {
@@ -939,6 +1116,8 @@ export interface components {
         };
         /** @enum {unknown} */
         ExperienceLevel: "Beginner" | "Intermediate" | "Advanced";
+        /** Format: binary */
+        IFormFile: string;
         LoggedSetResponse: {
             /** Format: uuid */
             id: string;
@@ -1029,6 +1208,14 @@ export interface components {
             warmup: components["schemas"]["ResolvedWarmupResponse"][];
             notes: null | string;
         };
+        ProblemDetails: {
+            type?: null | string;
+            title?: null | string;
+            /** Format: int32 */
+            status?: null | number;
+            detail?: null | string;
+            instance?: null | string;
+        };
         ProfileResponse: {
             /** Format: uuid */
             id: string;
@@ -1049,6 +1236,7 @@ export interface components {
             sessionMinutes: null | number;
             timeZoneId: string;
             appLanguage: components["schemas"]["AppLanguage"];
+            avatar: null | components["schemas"]["AvatarResponse"];
         };
         ProgramDayInput: {
             label: string;

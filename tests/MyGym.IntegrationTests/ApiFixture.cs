@@ -41,11 +41,12 @@ public sealed class ApiFixture(PostgresFixture postgres) : WebApplicationFactory
             services.AddSingleton<ITelegramBotClient>(TelegramBot));
     }
 
-    public async Task<HttpClient> CreateAuthenticatedClientAsync(long telegramUserId, string firstName = "Akmal")
+    public async Task<HttpClient> CreateAuthenticatedClientAsync(
+        long telegramUserId, string firstName = "Akmal", string? photoUrl = null)
     {
         var client = CreateClient();
         var response = await client.PostAsJsonAsync(
-            "/api/auth/telegram", new { initData = BuildInitData(telegramUserId, firstName) });
+            "/api/auth/telegram", new { initData = BuildInitData(telegramUserId, firstName, photoUrl) });
 
         response.EnsureSuccessStatusCode();
         var tokens = await response.Content.ReadFromJsonAsync<AuthTokens>();
@@ -55,9 +56,11 @@ public sealed class ApiFixture(PostgresFixture postgres) : WebApplicationFactory
         return client;
     }
 
-    public static string BuildInitData(long telegramUserId, string firstName = "Akmal")
+    public static string BuildInitData(long telegramUserId, string firstName = "Akmal", string? photoUrl = null)
     {
-        var user = $"{{\"id\":{telegramUserId},\"first_name\":\"{firstName}\",\"language_code\":\"uz\"}}";
+        // Telegram escapes the slashes in photo_url, and the signature covers the escaped text.
+        var photo = photoUrl is null ? string.Empty : $",\"photo_url\":\"{photoUrl.Replace("/", "\\/")}\"";
+        var user = $"{{\"id\":{telegramUserId},\"first_name\":\"{firstName}\",\"language_code\":\"uz\"{photo}}}";
         var fields = new SortedDictionary<string, string>(StringComparer.Ordinal)
         {
             ["auth_date"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(),

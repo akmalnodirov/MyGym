@@ -49,6 +49,7 @@ export const profile: Profile = {
   // English, not the product default, so the suite's existing English copy keeps rendering once the
   // server's language starts winning over the stored one. Tests about the default override it.
   appLanguage: "English",
+  avatar: null,
 };
 
 export const exercises: ExerciseSummary[] = [

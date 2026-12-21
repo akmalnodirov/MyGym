@@ -6,10 +6,44 @@
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:5299/"
+      "url": "http://127.0.0.1:5199/"
     }
   ],
   "paths": {
+    "/api/avatars/{avatarId}": {
+      "get": {
+        "tags": [
+          "MyGym.Api"
+        ],
+        "description": "A profile photo: image/jpeg, 256 × 256, cached permanently. 404 for an unknown or replaced id.",
+        "parameters": [
+          {
+            "name": "avatarId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/exercises": {
       "get": {
         "tags": [
@@ -184,6 +218,119 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/avatar": {
+      "put": {
+        "tags": [
+          "MyGym.Api"
+        ],
+        "description": "Uploads or replaces the signed-in user's profile photo. multipart/form-data with one part named `file`: a JPEG of exactly 256 × 256 pixels and at most 102400 bytes. The type is checked from the bytes, and metadata (EXIF, comments) is removed before storing. Each upload gets a new id and a new image address; the previous address then answers 404. Returns the updated profile.",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "MyGym.Api"
+        ],
+        "description": "Removes the uploaded profile photo; the Telegram photo, if any, shows again. Removing when there is none is not an error. Returns the updated profile.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -893,6 +1040,67 @@
           }
         }
       },
+      "AvatarResponse": {
+        "required": [
+          "source",
+          "url",
+          "upload"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/AvatarSource"
+          },
+          "url": {
+            "type": "string"
+          },
+          "upload": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AvatarUploadResponse"
+              }
+            ]
+          }
+        }
+      },
+      "AvatarSource": {
+        "enum": [
+          "Uploaded",
+          "Telegram"
+        ]
+      },
+      "AvatarUploadResponse": {
+        "required": [
+          "id",
+          "url",
+          "fileName",
+          "contentType",
+          "sizeBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "DayOfWeek": {
         "enum": [
           "Sunday",
@@ -1000,6 +1208,10 @@
           "Intermediate",
           "Advanced"
         ]
+      },
+      "IFormFile": {
+        "type": "string",
+        "format": "binary"
       },
       "LoggedSetResponse": {
         "required": [
@@ -1287,6 +1499,42 @@
           }
         }
       },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ProfileResponse": {
         "required": [
           "id",
@@ -1301,7 +1549,8 @@
           "availableDaysPerWeek",
           "sessionMinutes",
           "timeZoneId",
-          "appLanguage"
+          "appLanguage",
+          "avatar"
         ],
         "type": "object",
         "properties": {
@@ -1367,6 +1616,16 @@
           },
           "appLanguage": {
             "$ref": "#/components/schemas/AppLanguage"
+          },
+          "avatar": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AvatarResponse"
+              }
+            ]
           }
         }
       },

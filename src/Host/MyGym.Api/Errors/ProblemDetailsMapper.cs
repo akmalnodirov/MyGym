@@ -25,6 +25,13 @@ public static class ProblemDetailsMapper
         IdentityErrors.FirstNameRequired => StatusCodes.Status400BadRequest,
 
         IdentityErrors.UserNotFound => StatusCodes.Status404NotFound,
+
+        // The upload's own failures, each with the status a generic HTTP client also understands.
+        IdentityErrors.AvatarFileMissing => StatusCodes.Status400BadRequest,
+        IdentityErrors.AvatarTooLarge => StatusCodes.Status413PayloadTooLarge,
+        IdentityErrors.AvatarTypeUnsupported => StatusCodes.Status415UnsupportedMediaType,
+        IdentityErrors.AvatarDimensionsInvalid => StatusCodes.Status422UnprocessableEntity,
+        IdentityErrors.AvatarNotFound => StatusCodes.Status404NotFound,
         TrainingErrors.ProgramNotFound => StatusCodes.Status404NotFound,
         TrainingErrors.ProgramDayNotFound => StatusCodes.Status404NotFound,
         TrainingErrors.SessionNotFound => StatusCodes.Status404NotFound,

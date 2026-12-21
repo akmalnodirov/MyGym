@@ -149,6 +149,24 @@ public class AccountDeletionTests(PostgresFixture postgres) : IAsyncLifetime
         secondMe!.Id.ShouldNotBe(firstMe!.Id);
     }
 
+    [Fact]
+    public async Task Deleting_the_account_deletes_the_avatar()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var client = await _api.CreateAuthenticatedClientAsync(Random.Shared.NextInt64(1, long.MaxValue));
+        var file = new ByteArrayContent(MyGym.Modules.Identity.Domain.Tests.TestJpeg.Build());
+        var upload = await client.PutAsync(
+            "/api/me/avatar", new MultipartFormDataContent { { file, "file", "avatar.jpg" } }, ct);
+        var avatar = (await upload.Content.ReadFromJsonAsync<AvatarProfilePayload>(ct))!.Avatar!;
+
+        (await client.DeleteAsync("/api/me", ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        using var anonymous = _api.CreateClient();
+        (await anonymous.GetAsync(avatar.Url, ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    internal sealed record AvatarPayload(string Url);
+    internal sealed record AvatarProfilePayload(AvatarPayload? Avatar);
     internal sealed record MePayload(Guid Id);
 
     internal sealed record ProgramPayload(Guid Id, List<ProgramDayPayload> Days);

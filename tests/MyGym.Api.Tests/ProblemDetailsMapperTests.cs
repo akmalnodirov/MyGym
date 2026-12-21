@@ -45,6 +45,11 @@ public class ProblemDetailsMapperTests
     // RULING R25: a bad exercise id inside a request body (not a route segment) is a 422
     // field-validation failure, not a 404 — see ProblemDetailsMapper's comment on this code.
     [InlineData(CatalogErrors.ExerciseNotFound, StatusCodes.Status422UnprocessableEntity)]
+    [InlineData(IdentityErrors.AvatarFileMissing, StatusCodes.Status400BadRequest)]
+    [InlineData(IdentityErrors.AvatarTooLarge, StatusCodes.Status413PayloadTooLarge)]
+    [InlineData(IdentityErrors.AvatarTypeUnsupported, StatusCodes.Status415UnsupportedMediaType)]
+    [InlineData(IdentityErrors.AvatarDimensionsInvalid, StatusCodes.Status422UnprocessableEntity)]
+    [InlineData(IdentityErrors.AvatarNotFound, StatusCodes.Status404NotFound)]
     [InlineData("some.unmapped_code", StatusCodes.Status422UnprocessableEntity)]
     public void Maps_each_known_bucket_and_falls_back_to_422_for_anything_unmapped(
         string errorCode, int expectedStatus)
