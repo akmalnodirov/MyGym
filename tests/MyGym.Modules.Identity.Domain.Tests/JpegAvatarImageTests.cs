@@ -38,6 +38,47 @@ public class JpegAvatarImageTests
         content.Length.ShouldBe(TestJpeg.Build().Length);
     }
 
+    [Fact]
+    public void Strips_metadata_between_scans_and_keeps_the_scans()
+    {
+        var input = TestJpeg.Build(
+            sofMarker: 0xC2,
+            afterFirstScan: [TestJpeg.Comment("hidden"), TestJpeg.Exif("GPS-SECRET"), TestJpeg.SecondScan()]);
+
+        var content = JpegAvatarImage.Read(input).Value.Content;
+
+        TestJpeg.Contains(content, "hidden").ShouldBeFalse();
+        TestJpeg.Contains(content, "GPS-SECRET").ShouldBeFalse();
+        content.Length.ShouldBe(TestJpeg.Build(sofMarker: 0xC2, afterFirstScan: [TestJpeg.SecondScan()]).Length);
+    }
+
+    [Fact]
+    public void Keeps_stuffed_bytes_and_restart_markers_inside_a_scan()
+    {
+        byte[] entropy = [0x01, 0xFF, 0x00, 0x02, 0xFF, 0xD0, 0x03];
+        var input = TestJpeg.Build(afterFirstScan: [entropy]);
+
+        var content = JpegAvatarImage.Read(input).Value.Content;
+
+        content.Length.ShouldBe(input.Length);
+    }
+
+    [Fact]
+    public void Rejects_bytes_after_the_end_marker()
+    {
+        var input = TestJpeg.Build(afterEnd: [.. "<script>"u8, 0xFF, 0xD9]);
+
+        JpegAvatarImage.Read(input).Error.Code.ShouldBe(IdentityErrors.AvatarTypeUnsupported);
+    }
+
+    [Fact]
+    public void Rejects_a_frame_header_after_the_scan()
+    {
+        var input = TestJpeg.Build(afterFirstScan: [TestJpeg.Segment(0xC0, [8, 1, 0, 1, 0, 1, 1, 0x11, 0])]);
+
+        JpegAvatarImage.Read(input).Error.Code.ShouldBe(IdentityErrors.AvatarTypeUnsupported);
+    }
+
     [Theory]
     [InlineData(255, 256)]
     [InlineData(512, 512)]

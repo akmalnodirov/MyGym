@@ -9,9 +9,9 @@ namespace MyGym.Modules.Identity.Domain.Avatars;
 /// <remarks>
 /// The reader walks the JPEG's marker segments without decoding the image. It accepts a baseline or
 /// progressive 8-bit frame with one or three components at exactly <see cref="SidePx"/> square, and
-/// drops every APP1–APP15 and comment segment, so EXIF (a phone's GPS position, for one) never
+/// drops every APP1–APP15 and comment segment, before or between scans, so EXIF (a phone's GPS position, for one) never
 /// reaches storage. Canvas output, which is what the Mini App sends, carries none of those anyway;
-/// this covers a request made by hand.
+/// this covers a request made by hand. Nothing may follow the end marker.
 /// </remarks>
 public sealed class JpegAvatarImage
 {
@@ -28,6 +28,10 @@ public sealed class JpegAvatarImage
     private const byte FirstApplicationSegment = 0xE1;
     private const byte LastApplicationSegment = 0xEF;
     private const byte CommentSegment = 0xFE;
+    private const byte HuffmanTables = 0xC4;
+    private const byte QuantisationTables = 0xDB;
+    private const byte RestartInterval = 0xDD;
+    private const byte NumberOfLines = 0xDC;
     private const int SupportedPrecisionBits = 8;
 
     private JpegAvatarImage(byte[] content, int widthPx, int heightPx)
@@ -53,6 +57,7 @@ public sealed class JpegAvatarImage
         var output = new List<byte>(bytes.Length) { MarkerPrefix, StartOfImage };
         var position = 2;
         (int Width, int Height)? frame = null;
+        var inScans = false;
 
         while (true)
         {
@@ -70,7 +75,18 @@ public sealed class JpegAvatarImage
             var segmentStart = position - 1;
             position++;
 
-            if (IsStandalone(marker))
+            // The end marker must close a file that has a frame and a scan, and nothing may follow
+            // it: bytes after it are invisible to an image viewer but not to everything else.
+            if (marker == EndOfImage)
+            {
+                if (!inScans || position != bytes.Length)
+                    return Unsupported();
+
+                output.AddRange([MarkerPrefix, EndOfImage]);
+                break;
+            }
+
+            if (IsStandalone(marker) || (inScans && !IsAllowedBetweenScans(marker)))
                 return Unsupported();
 
             if (position + 2 > bytes.Length)
@@ -83,22 +99,11 @@ public sealed class JpegAvatarImage
             var payload = bytes.Slice(position + 2, length - 2);
             var segmentEnd = position + length;
 
-            if (marker == StartOfScan)
-            {
-                if (frame is null || bytes[^2] != MarkerPrefix || bytes[^1] != EndOfImage)
-                    return Unsupported();
-
-                output.AddRange(bytes[segmentStart..]);
-                break;
-            }
-
             if (marker is BaselineFrame or ProgressiveFrame)
             {
-                var read = ReadFrame(payload);
-                if (read is null)
+                frame = ReadFrame(payload);
+                if (frame is null)
                     return Unsupported();
-
-                frame = read;
             }
             else if (IsOtherFrame(marker))
             {
@@ -109,9 +114,20 @@ public sealed class JpegAvatarImage
                 output.AddRange(bytes[segmentStart..segmentEnd]);
 
             position = segmentEnd;
+
+            if (marker == StartOfScan)
+            {
+                if (frame is null)
+                    return Unsupported();
+
+                inScans = true;
+                var scanEnd = FindEndOfEntropyData(bytes, position);
+                output.AddRange(bytes[position..scanEnd]);
+                position = scanEnd;
+            }
         }
 
-        var (width, height) = frame.Value;
+        var (width, height) = frame!.Value;
         if (width != SidePx || height != SidePx)
             return Fail(
                 IdentityErrors.AvatarDimensionsInvalid,
@@ -119,6 +135,37 @@ public sealed class JpegAvatarImage
 
         return Result<JpegAvatarImage>.Success(new JpegAvatarImage([.. output], width, height));
     }
+
+    /// <summary>
+    /// Where a scan's compressed data ends: at the first 0xFF that starts a real marker. Inside the
+    /// data, 0xFF 0x00 is an escaped byte and 0xFF 0xD0–0xD7 a restart marker; both belong to it.
+    /// </summary>
+    private static int FindEndOfEntropyData(ReadOnlySpan<byte> bytes, int start)
+    {
+        var position = start;
+        while (position < bytes.Length - 1)
+        {
+            if (bytes[position] == MarkerPrefix)
+            {
+                var next = bytes[position + 1];
+                if (next != 0x00 && next is not (>= 0xD0 and <= 0xD7))
+                    return position;
+
+                position += 2;
+                continue;
+            }
+
+            position++;
+        }
+
+        return bytes.Length;
+    }
+
+    // After the first scan a progressive file has more tables and scans, nothing else. Metadata
+    // there is dropped like anywhere else; a second frame header or an unknown marker is refused.
+    private static bool IsAllowedBetweenScans(byte marker) =>
+        marker is StartOfScan or HuffmanTables or QuantisationTables or RestartInterval or NumberOfLines
+            || IsMetadata(marker);
 
     private static (int Width, int Height)? ReadFrame(ReadOnlySpan<byte> payload)
     {
@@ -134,9 +181,10 @@ public sealed class JpegAvatarImage
         return (width, height);
     }
 
-    // Markers that carry no length: TEM, RST0–RST7, SOI and EOI. None belongs before the scan.
+    // Markers that carry no length, other than the end marker: TEM, RST0–RST7 and SOI. None
+    // belongs outside a scan's data.
     private static bool IsStandalone(byte marker) =>
-        marker is 0x01 or (>= 0xD0 and <= 0xD7) or StartOfImage or EndOfImage;
+        marker is 0x01 or (>= 0xD0 and <= 0xD7) or StartOfImage;
 
     // Every start-of-frame variant this reader does not accept: extended, lossless, hierarchical
     // and arithmetic-coded frames.

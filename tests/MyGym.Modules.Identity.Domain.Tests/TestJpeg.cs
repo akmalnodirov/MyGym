@@ -18,7 +18,9 @@ public static class TestJpeg
         int components = 3,
         byte sofMarker = 0xC0,
         IEnumerable<byte[]>? extraSegments = null,
-        bool trailingEoi = true)
+        bool trailingEoi = true,
+        IEnumerable<byte[]>? afterFirstScan = null,
+        byte[]? afterEnd = null)
     {
         var bytes = new List<byte> { 0xFF, 0xD8 };
         bytes.AddRange(Segment(0xE0, [.. Encoding.ASCII.GetBytes("JFIF\0"), 1, 1, 0, 0, 1, 0, 1, 0, 0]));
@@ -37,8 +39,13 @@ public static class TestJpeg
         bytes.AddRange(Segment(0xDA, [1, 1, 0, 0, 63, 0]));
         bytes.AddRange(ScanData);
 
+        foreach (var chunk in afterFirstScan ?? [])
+            bytes.AddRange(chunk);
+
         if (trailingEoi)
             bytes.AddRange([0xFF, 0xD9]);
+
+        bytes.AddRange(afterEnd ?? []);
 
         return [.. bytes];
     }
@@ -51,6 +58,9 @@ public static class TestJpeg
 
     public static byte[] Exif(string secret) =>
         Segment(0xE1, [.. Encoding.ASCII.GetBytes("Exif\0\0"), .. Encoding.ASCII.GetBytes(secret)]);
+
+    /// <summary>A second scan, as a progressive file has: its header, then entropy-coded bytes.</summary>
+    public static byte[] SecondScan() => [.. Segment(0xDA, [1, 1, 0, 0, 63, 0]), .. ScanData];
 
     public static byte[] Comment(string text) => Segment(0xFE, Encoding.ASCII.GetBytes(text));
 
